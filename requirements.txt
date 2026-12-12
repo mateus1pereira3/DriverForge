@@ -1,0 +1,4 @@
+# Runtime: só a janela nativa precisa de dependências externas.
+pywebview>=5.0
+# Build do instalador:
+pyinstaller>=6.0

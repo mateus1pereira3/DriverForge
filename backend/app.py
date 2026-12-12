@@ -1,10 +1,9 @@
-"""Ponto de entrada da app empacotada (DriverForge.exe).
+"""Ponto de entrada da app nativa (DriverForge.exe).
 
-Arranca o servidor local, abre a janela (Edge em modo --app) e encerra tudo
-quando a janela fecha.
+Arranca o servidor local e abre uma JANELA NATIVA (WebView2 via pywebview) —
+não é um browser nem uma webapp: é uma aplicação de desktop com janela própria.
 """
 import os
-import subprocess
 import sys
 import threading
 import urllib.request
@@ -41,30 +40,30 @@ def _maybe_elevate():
     try:
         import ctypes
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, "", None, 1)
-        return rc > 32  # sucesso → a instância elevada arranca
+        return rc > 32
     except Exception:  # noqa: BLE001
         return False
 
 
-def find_edge():
-    for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        root = os.environ.get(var)
-        if not root:
-            continue
-        p = os.path.join(root, "Microsoft", "Edge", "Application", "msedge.exe")
-        if os.path.isfile(p):
-            return p
-    return None
+def _shutdown(httpd, url):
+    try:
+        urllib.request.urlopen(url + "/api/shutdown", data=b"{}", timeout=2)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        httpd.shutdown()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def main():
-    # Se configurado para arrancar sempre como administrador, eleva primeiro.
+    # Arrancar sempre como administrador, se configurado.
     if not os.environ.get("DRIVERFORGE_SERVEONLY") and _maybe_elevate():
         return
 
     httpd, url = server.build_server()
 
-    # Modo "só servidor" (testes / sem Edge): não abre janela.
+    # Modo "só servidor" (testes): não abre janela.
     if os.environ.get("DRIVERFORGE_SERVEONLY"):
         print(f"DRIVERFORGE_READY {url}", flush=True)
         try:
@@ -75,33 +74,26 @@ def main():
 
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-    edge = find_edge()
-    profile = os.path.join(os.environ.get("LOCALAPPDATA", os.getcwd()), "DriverForge", "edgeprofile")
+    # Janela NATIVA (WebView2). Bloqueia até a janela fechar.
     try:
-        if edge:
-            proc = subprocess.Popen([
-                edge, f"--app={url}", f"--user-data-dir={profile}",
-                "--window-size=1240,840", "--no-first-run",
-                "--disable-features=Translate",
-            ])
-            proc.wait()
-        else:
+        import webview
+        webview.create_window(
+            "DriverForge", url,
+            width=1240, height=840, min_size=(1000, 680),
+            background_color="#0b1016",
+        )
+        webview.start()
+    except Exception:  # noqa: BLE001
+        # Último recurso: abre no navegador predefinido e mantém o servidor vivo.
+        try:
             import webbrowser
             webbrowser.open(url)
-            print("DriverForge a correr em", url)
-            print("Prima Enter nesta janela para fechar.")
-            try:
-                input()
-            except EOFError:
-                import time
-                while True:
-                    time.sleep(3600)
-    finally:
-        try:
-            urllib.request.urlopen(url + "/api/shutdown", data=b"{}", timeout=2)
         except Exception:  # noqa: BLE001
             pass
-        httpd.shutdown()
+        threading.Event().wait()
+        return
+    finally:
+        _shutdown(httpd, url)
 
 
 if __name__ == "__main__":

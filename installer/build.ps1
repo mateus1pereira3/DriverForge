@@ -6,9 +6,12 @@ Set-Location $root
 
 python -c "import PyInstaller" 2>$null
 if ($LASTEXITCODE -ne 0) { python -m pip install pyinstaller }
+python -c "import webview" 2>$null
+if ($LASTEXITCODE -ne 0) { python -m pip install pywebview }
 
-Write-Host "==> A construir DriverForge.exe (aplicação)..." -ForegroundColor Cyan
+Write-Host "==> A construir DriverForge.exe (aplicação nativa)..." -ForegroundColor Cyan
 python -m PyInstaller --noconfirm --clean --onefile --name DriverForge --noconsole `
+    --collect-all webview --collect-all clr_loader --collect-all pythonnet --hidden-import clr `
     --distpath "$root/dist" --workpath "$root/build/work" --specpath "$root/build" `
     --add-data "$root/backend/ps;ps" `
     --add-data "$root/frontend;frontend" `

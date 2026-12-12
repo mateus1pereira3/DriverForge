@@ -41,13 +41,17 @@ if (-not $url) { $url = "http://127.0.0.1:8777" }
 
 Write-Host "DriverForge a correr em $url"
 
-# --- Localizar o Microsoft Edge ---
+# --- Localizar um browser Chromium (Edge, Chrome ou Brave) ---
 $edge = @(
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
-    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-$profileDir = Join-Path $env:LOCALAPPDATA "DriverForge\edgeprofile"
+$profileDir = Join-Path $env:LOCALAPPDATA "DriverForge\browserprofile"
 
 if ($edge) {
     # Janela dedicada em modo app (sem barras de navegação), processo próprio.

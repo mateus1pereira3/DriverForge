@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-12T19:10:38.763Z",
         "reason": "Claude: intentional micro-labels (version tag, chip badges, nav counts, credit) — not body copy"
+      },
+      {
+        "rule": "icon-tile-stack",
+        "value": "*",
+        "files": [
+          "frontend/index.html"
+        ],
+        "createdAt": "2026-12-12T19:19:10.414Z",
+        "reason": "Claude: deliberate, consistent card system reused across Backup and Definicoes; pre-existing pattern, not chasing per attribution-unknown guidance"
       }
     ]
   }
