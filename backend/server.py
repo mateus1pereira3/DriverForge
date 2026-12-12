@@ -13,6 +13,7 @@ from engine import core  # noqa: E402
 from engine import updater  # noqa: E402
 from engine import cleaner  # noqa: E402
 from engine import startup  # noqa: E402
+from engine import opensource  # noqa: E402
 
 FRONTEND = paths.frontend_dir()
 
@@ -32,6 +33,7 @@ JOB_RUNNERS = {
     "app-update": lambda payload: updater.apply_update(payload.get("downloadUrl"), payload.get("assetName")),
     "cleaner-scan": lambda payload: cleaner.scan(),
     "cleaner-clean": lambda payload: cleaner.clean(payload.get("keys")),
+    "opensource-download": lambda payload: opensource.download(payload),
 }
 
 JOB_LABELS = {
@@ -44,6 +46,7 @@ JOB_LABELS = {
     "app-update": "A transferir a nova versão…",
     "cleaner-scan": "A analisar ficheiros a limpar…",
     "cleaner-clean": "A limpar…",
+    "opensource-download": "A transferir o SDIO (banco open source)…",
 }
 
 
@@ -146,6 +149,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/startup-items":
             self._send_json(startup.list_startup_items())
             return
+        if path == "/api/source/opensource":
+            self._send_json(opensource.info())
+            return
         if path.startswith("/api/jobs/"):
             job_id = path.rsplit("/", 1)[-1]
             job = get_job(job_id)
@@ -182,6 +188,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/startup/item":
             p = self._read_body()
             self._send_json(startup.set_startup_item(p.get("id"), bool(p.get("enabled"))))
+            return
+        if path == "/api/source/opensource/launch":
+            self._send_json(opensource.launch(self._read_body()))
             return
         if path == "/api/shutdown":
             self._send_json({"ok": True})

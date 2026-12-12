@@ -65,6 +65,56 @@ function switchView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   $("view-" + name).classList.add("active");
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  if (name === "updates" && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
+}
+
+// ---------------------------------------------------------- fonte open source (SDIO)
+async function loadSdio() {
+  try {
+    const r = await API.get("/api/source/opensource");
+    if (!r || !r.ok) return;
+    $("sdioVer").textContent = r.version ? ("v" + r.version) : "disponível";
+    const get = $("btnSdioGet"), open = $("btnSdioOpen");
+    if (r.installed) {
+      get.textContent = "Reinstalar";
+      open.style.display = "";
+    } else {
+      open.style.display = "none";
+    }
+  } catch (e) {
+    $("sdioVer").textContent = "indisponível";
+  }
+}
+async function getSdio() {
+  const ok = await confirmModal(
+    "Transferir banco open source (SDIO)",
+    "Vai transferir o Snappy Driver Installer Origin do site oficial do autor. É open source (GPL); os driverpacks são da comunidade e não têm verificação WHQL da Microsoft. Nada é instalado automaticamente — abre a ferramenta para você decidir.",
+    "Transferir");
+  if (!ok) return;
+  $("btnSdioGet").disabled = true;
+  $("sdioMsg").textContent = "A transferir o SDIO…";
+  try {
+    const res = await API.runJob("opensource-download", null, (j) => { $("sdioMsg").textContent = j.message; });
+    if (res && res.ok) {
+      $("sdioMsg").textContent = "SDIO pronto (v" + (res.version || "?") + "). Clique em “Abrir banco”.";
+      $("btnSdioOpen").style.display = "";
+      $("btnSdioGet").textContent = "Reinstalar";
+      toast("Banco open source pronto", "SDIO transferido com sucesso.", "ok");
+    } else {
+      $("sdioMsg").textContent = (res && res.error) || "Falha na transferência.";
+      toast("Não foi possível transferir", (res && res.error) || "", "bad");
+    }
+  } catch (e) {
+    $("sdioMsg").textContent = e.message || "Erro.";
+    toast("Erro", e.message || "", "bad");
+  } finally {
+    $("btnSdioGet").disabled = false;
+  }
+}
+async function openSdio() {
+  const r = await API.post("/api/source/opensource/launch", {});
+  if (r && r.ok) toast("A abrir o banco de drivers", "O SDIO vai abrir numa janela própria.", "ok");
+  else toast("Não foi possível abrir", (r && r.error) || "", "bad");
 }
 
 // ---------------------------------------------------------------- sysinfo
@@ -463,6 +513,8 @@ function init() {
   $("btnApplyApp").onclick = applyAppUpdate;
   $("btnCleanScan").onclick = cleanScan;
   $("btnCleanRun").onclick = cleanRun;
+  $("btnSdioGet").onclick = getSdio;
+  $("btnSdioOpen").onclick = openSdio;
   $("btnStartupRefresh").onclick = startupRefresh;
   $("swStartup").addEventListener("change", setAutostart);
   $("swAdminStartup").addEventListener("change", setAutostart);

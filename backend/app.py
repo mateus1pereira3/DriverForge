@@ -1,15 +1,16 @@
 """Ponto de entrada da app nativa (DriverForge.exe).
 
-Arranca o servidor local e abre uma JANELA NATIVA (WebView2 via pywebview) —
-não é um browser nem uma webapp: é uma aplicação de desktop com janela própria.
+Abre uma JANELA NATIVA (WebView2 via pywebview) com a interface embebida e
+comunica com o Python pela ponte js_api — SEM servidor HTTP e SEM porta local
+à escuta. É uma aplicação de desktop com janela própria, não uma webapp.
 """
 import os
 import sys
 import threading
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import server  # noqa: E402
+import paths  # noqa: E402
+import server  # noqa: E402  (usado só no modo servidor/testes e no fallback)
 
 
 def _wants_always_admin():
@@ -45,15 +46,36 @@ def _maybe_elevate():
         return False
 
 
-def _shutdown(httpd, url):
+def _load_ui():
+    """Lê o frontend e devolve um único HTML com o CSS e o JS embebidos,
+    para a janela nativa não precisar de servir ficheiros (sem porta)."""
+    fe = paths.frontend_dir()
+
+    def _read(*parts):
+        with open(os.path.join(fe, *parts), encoding="utf-8") as fh:
+            return fh.read()
+
+    html = _read("index.html")
+    css = _read("css", "styles.css")
+    html = html.replace('<link rel="stylesheet" href="css/styles.css">',
+                        "<style>\n" + css + "\n</style>")
+    for rel in ("js/api.js", "js/app.js"):
+        code = _read(*rel.split("/"))
+        html = html.replace(f'<script src="{rel}"></script>',
+                            "<script>\n" + code + "\n</script>")
+    return html
+
+
+def _fallback():
+    """Sem WebView2: arranca o servidor local e abre no navegador predefinido."""
+    httpd, url = server.build_server()
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        urllib.request.urlopen(url + "/api/shutdown", data=b"{}", timeout=2)
+        import webbrowser
+        webbrowser.open(url)
     except Exception:  # noqa: BLE001
         pass
-    try:
-        httpd.shutdown()
-    except Exception:  # noqa: BLE001
-        pass
+    threading.Event().wait()
 
 
 def main():
@@ -61,10 +83,9 @@ def main():
     if not os.environ.get("DRIVERFORGE_SERVEONLY") and _maybe_elevate():
         return
 
-    httpd, url = server.build_server()
-
-    # Modo "só servidor" (testes): não abre janela.
+    # Modo "só servidor" (testes): HTTP, sem janela.
     if os.environ.get("DRIVERFORGE_SERVEONLY"):
+        httpd, url = server.build_server()
         print(f"DRIVERFORGE_READY {url}", flush=True)
         try:
             httpd.serve_forever()
@@ -72,28 +93,18 @@ def main():
             httpd.server_close()
         return
 
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-
-    # Janela NATIVA (WebView2). Bloqueia até a janela fechar.
+    # Janela NATIVA (WebView2) com ponte js_api — sem porta local.
     try:
         import webview
+        from bridge import Api
         webview.create_window(
-            "DriverForge", url,
+            "DriverForge", html=_load_ui(), js_api=Api(),
             width=1240, height=840, min_size=(1000, 680),
             background_color="#0b1016",
         )
         webview.start()
     except Exception:  # noqa: BLE001
-        # Último recurso: abre no navegador predefinido e mantém o servidor vivo.
-        try:
-            import webbrowser
-            webbrowser.open(url)
-        except Exception:  # noqa: BLE001
-            pass
-        threading.Event().wait()
-        return
-    finally:
-        _shutdown(httpd, url)
+        _fallback()
 
 
 if __name__ == "__main__":

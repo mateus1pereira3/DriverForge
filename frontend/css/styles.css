@@ -335,3 +335,21 @@ body {
   .readouts { grid-template-columns: repeat(2, 1fr); }
   .cards, .specs { grid-template-columns: 1fr; }
 }
+
+/* ---- Fonte open source (SDIO) ---- */
+.src { display:flex; align-items:flex-start; gap:16px; padding:20px 22px; }
+.src-ic { flex:0 0 auto; width:44px; height:44px; border-radius:12px;
+  display:grid; place-items:center; background:var(--panel-2);
+  border:1px solid var(--line); }
+.src-ic svg { width:24px; height:24px; }
+.src-main { flex:1 1 auto; min-width:0; }
+.src-name { font-weight:650; font-size:15px; color:var(--txt); display:flex;
+  align-items:baseline; gap:10px; flex-wrap:wrap; }
+.src-ver { font-size:12px; font-weight:600; color:var(--sig-1);
+  background:var(--panel-2); border:1px solid var(--line);
+  padding:1px 8px; border-radius:999px; }
+.src-desc { margin-top:6px; font-size:13px; line-height:1.55; color:var(--txt-dim);
+  max-width:70ch; }
+.src-desc b { color:var(--warn); font-weight:650; }
+.src-actions { flex:0 0 auto; display:flex; gap:10px; align-items:center; }
+.src-msg:not(:empty) { padding:0 22px 18px; font-size:13px; color:var(--txt-dim); }

@@ -1,12 +1,27 @@
-// Cliente da API local do DriverForge + polling de jobs.
+// Cliente da API do DriverForge.
+// Janela nativa → ponte pywebview (window.pywebview.api), SEM porta local.
+// Modo de recurso (servido por HTTP) → fetch. A interface é a mesma.
+const USE_HTTP = location.protocol === "http:" || location.protocol === "https:";
+
+const _ready = new Promise((resolve) => {
+  if (USE_HTTP) { resolve(); return; }
+  if (window.pywebview && window.pywebview.api) { resolve(); return; }
+  window.addEventListener("pywebviewready", () => resolve());
+});
+
 const API = {
   async get(path) {
-    const r = await fetch(path);
-    return r.json();
+    if (USE_HTTP) { const r = await fetch(path); return r.json(); }
+    await _ready;
+    return window.pywebview.api.get(path);
   },
   async post(path, body) {
-    const r = await fetch(path, { method: "POST", body: JSON.stringify(body || {}) });
-    return r.json();
+    if (USE_HTTP) {
+      const r = await fetch(path, { method: "POST", body: JSON.stringify(body || {}) });
+      return r.json();
+    }
+    await _ready;
+    return window.pywebview.api.post(path, body || {});
   },
   async startJob(kind, extra) {
     const r = await this.post("/api/jobs", Object.assign({ kind }, extra || {}));
