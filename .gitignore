@@ -1,0 +1,22 @@
+# Builds / artefactos
+build/
+dist/
+*.spec
+*.exe
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Perfil do Edge gerado em runtime
+**/edgeprofile/
+
+# SO
+Thumbs.db
+desktop.ini
+
+# Cache do hook de design
+.impeccable/hook.cache.json

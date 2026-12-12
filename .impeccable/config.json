@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/css/styles.css"
+        ],
+        "createdAt": "2026-12-12T18:52:26.552Z",
+        "reason": "Claude: deliberate instrument-panel design — tile left rule encodes status color (information); nav active state also uses a background tint"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "frontend/index.html"
+        ],
+        "createdAt": "2026-12-12T18:59:52.836Z",
+        "reason": "Claude: false positive — muted tones come from CSS vars (--txt-dim #9db0c6, --txt-faint #869ab0) measuring ~6:1 on #0b1016, pass AA; hook cannot resolve the vars"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "frontend/index.html"
+        ],
+        "createdAt": "2026-12-12T19:10:38.763Z",
+        "reason": "Claude: intentional micro-labels (version tag, chip badges, nav counts, credit) — not body copy"
+      }
+    ]
+  }
+}

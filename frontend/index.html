@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriverForge</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================== Rail ===================== -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.2 4.6L19 7.3l-3.5 3.3.9 4.9L12 13.4 7.6 15.5l.9-4.9L5 7.3l4.8-.7L12 2z" fill="#061018"/><circle cx="12" cy="19.5" r="2" fill="#061018"/></svg>
+      </div>
+      <div>
+        <div class="name"><b>Driver</b><span>Forge</span></div>
+        <div class="ver">v1.0 · WINDOWS</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button data-view="dash" class="active">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span class="lbl">Painel</span>
+      </button>
+      <button data-view="updates">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+        <span class="lbl">Atualizações</span>
+        <span class="count hidden" id="navUpdatesCount">0</span>
+      </button>
+      <button data-view="drivers">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+        <span class="lbl">Drivers</span>
+      </button>
+      <button data-view="backup">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg>
+        <span class="lbl">Backup</span>
+      </button>
+      <button data-view="cleaner">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 3l-6 6M14 4l6 6M12 10l-7 7a2.8 2.8 0 0 0 4 4l7-7"/><path d="M5 17l-2 4 4-2"/></svg>
+        <span class="lbl">Limpeza</span>
+      </button>
+      <button data-view="system">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        <span class="lbl">Sistema</span>
+      </button>
+      <button data-view="settings">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="lbl">Definições</span>
+      </button>
+    </nav>
+
+    <div class="foot">
+      <div class="admin-chip" id="adminChip">
+        <span class="dot"></span><span id="adminText">A verificar…</span>
+      </div>
+      <div class="credit">Design &amp; conceito — <b>Mateus.G.P</b></div>
+    </div>
+  </aside>
+
+  <!-- ===================== Main ===================== -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="machine" id="tbMachine">—</div>
+        <div class="sub" id="tbOs">A carregar informação do sistema…</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="meta">
+        <div><div class="k">CPU</div><div class="v" id="tbCpu">—</div></div>
+        <div><div class="k">GPU</div><div class="v" id="tbGpu">—</div></div>
+        <div><div class="k">RAM</div><div class="v" id="tbRam">—</div></div>
+      </div>
+    </div>
+
+    <!-- ---------- Painel ---------- -->
+    <section class="view active" id="view-dash">
+      <div class="hero">
+        <div class="gauge" id="gauge">
+          <svg width="240" height="240" viewBox="0 0 240 240">
+            <defs>
+              <linearGradient id="sigGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#3cc9f0"/><stop offset="1" stop-color="#4d7cfe"/>
+              </linearGradient>
+            </defs>
+            <circle class="track" cx="120" cy="120" r="100" fill="none" stroke-width="16"/>
+            <circle class="fill" id="gaugeFill" cx="120" cy="120" r="100" fill="none" stroke-width="16"
+                    stroke-dasharray="628" stroke-dashoffset="628"/>
+          </svg>
+          <div class="readout">
+            <div class="score"><span id="scoreVal">—</span><span class="u" id="scoreU"></span></div>
+            <div class="label" id="scoreLabel">Pronto para analisar</div>
+          </div>
+        </div>
+
+        <div class="hero-body">
+          <div class="hero-title" id="heroTitle">Analise o seu sistema</div>
+          <div class="hero-sub" id="heroSub">O DriverForge inventaria os seus drivers, deteta dispositivos com problemas e procura atualizações na fonte oficial e verificada da Microsoft.</div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btnScan">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+              Analisar agora
+            </button>
+            <button class="btn btn-ghost" id="btnGotoUpdates" disabled>Ver atualizações</button>
+          </div>
+          <div class="scanbar hidden" id="scanbar"><div class="spinner"></div><span id="scanMsg">A analisar…</span></div>
+        </div>
+      </div>
+
+      <div class="readouts">
+        <div class="tile sig"><div class="v" id="stTotal">—</div><div class="k">Drivers instalados</div></div>
+        <div class="tile warn"><div class="v" id="stUpdates">—</div><div class="k">Atualizações disponíveis</div></div>
+        <div class="tile bad"><div class="v" id="stProblems">—</div><div class="k">Dispositivos com problema</div></div>
+        <div class="tile ok"><div class="v" id="stScan">—</div><div class="k">Última análise</div></div>
+      </div>
+    </section>
+
+    <!-- ---------- Atualizações ---------- -->
+    <section class="view" id="view-updates">
+      <div class="section-h">
+        <h2>Atualizações de drivers</h2>
+        <span class="hint">Fonte verificada: Microsoft Update · drivers WHQL assinados</span>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" id="btnSearch">Procurar novamente</button>
+        <button class="btn btn-primary btn-sm" id="btnInstallAll" disabled>Atualizar selecionados</button>
+      </div>
+      <div class="panel" id="updatesPanel">
+        <div class="empty">
+          <div class="big">⧗</div>
+          <h3>Ainda não procurou atualizações</h3>
+          <p>Faça uma análise no Painel ou clique em “Procurar novamente”.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Drivers ---------- -->
+    <section class="view" id="view-drivers">
+      <div class="section-h"><h2>Drivers instalados</h2><span class="hint" id="driversHint"></span></div>
+      <div class="toolbar">
+        <input class="input" id="driverSearch" placeholder="Procurar por nome, fabricante ou classe…">
+        <select class="select" id="driverFilter">
+          <option value="all">Todos</option>
+          <option value="outdated">Antigos (&gt;5 anos)</option>
+          <option value="unsigned">Não assinados</option>
+        </select>
+      </div>
+      <div class="panel"><div class="rows" id="driversRows"><div class="empty"><h3>Sem dados</h3><p>Faça uma análise primeiro.</p></div></div></div>
+    </section>
+
+    <!-- ---------- Backup ---------- -->
+    <section class="view" id="view-backup">
+      <div class="section-h"><h2>Backup e segurança</h2><span class="hint">Proteja-se antes de atualizar</span></div>
+      <div class="cards">
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 4v6h8V4"/><circle cx="12" cy="14" r="2"/></svg></div>
+          <h3>Fazer backup dos drivers</h3>
+          <p>Exporta todos os drivers de terceiros para uma pasta, para poder reinstalá-los se algo correr mal.</p>
+          <button class="btn btn-primary" id="btnBackup">Exportar drivers</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg></div>
+          <h3>Criar ponto de restauro</h3>
+          <p>Cria um ponto de restauro do Windows. Se uma atualização causar problemas, pode voltar atrás.</p>
+          <button class="btn btn-ghost" id="btnRestore">Criar ponto de restauro</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Limpeza ---------- -->
+    <section class="view" id="view-cleaner">
+      <div class="section-h">
+        <h2>Limpeza do sistema</h2>
+        <span class="hint" id="cleanerHint">Liberte espaço com segurança</span>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" id="btnCleanScan">Analisar</button>
+        <button class="btn btn-primary btn-sm" id="btnCleanRun" disabled>Limpar selecionados</button>
+      </div>
+      <div class="panel" id="cleanerPanel">
+        <div class="empty"><div class="big">🧹</div><h3>Analise para ver o que pode limpar</h3><p>Ficheiros temporários, caches e lixo — sem tocar nos seus dados.</p></div>
+      </div>
+
+      <div class="section-h" style="margin-top:28px"><h2>Gestor de arranque</h2><span class="hint">Programas que iniciam com o Windows</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" id="btnStartupRefresh">Atualizar lista</button></div>
+      <div class="panel" id="startupPanel">
+        <div class="empty"><h3>Sem dados</h3><p>Clique em “Atualizar lista”.</p></div>
+      </div>
+    </section>
+
+    <!-- ---------- Sistema ---------- -->
+    <section class="view" id="view-system">
+      <div class="section-h"><h2>Informação do sistema</h2></div>
+      <div class="specs" id="specs"></div>
+    </section>
+
+    <!-- ---------- Definições ---------- -->
+    <section class="view" id="view-settings">
+      <div class="section-h"><h2>Definições</h2></div>
+      <div class="cards">
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M12 2v6M12 2l3 3M12 2L9 5"/><rect x="4" y="9" width="16" height="11" rx="2"/></svg></div>
+          <h3>Otimização automática</h3>
+          <p>Num clique: cria um ponto de restauro, faz backup dos drivers e instala todas as atualizações verificadas. Requer administrador.</p>
+          <button class="btn btn-primary" id="btnOptimize">Otimizar automaticamente</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></div>
+          <h3>Atualizações da aplicação (OTA)</h3>
+          <p>O DriverForge procura novas versões no GitHub e atualiza-se sozinho.</p>
+          <div class="kv"><span>Versão instalada</span><b id="appVersion">—</b></div>
+          <div class="kv"><span>Repositório</span><a id="appRepo" href="#" target="_blank" rel="noopener">—</a></div>
+          <div id="otaResult" class="ota-result"></div>
+          <div style="display:flex;gap:10px;margin-top:16px">
+            <button class="btn btn-ghost" id="btnCheckApp">Procurar atualizações</button>
+            <button class="btn btn-primary" id="btnApplyApp" style="display:none">Transferir e instalar</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel startup-panel">
+        <div class="sp-head">
+          <h3>Arranque</h3>
+          <span class="hint">Como o DriverForge inicia com o Windows</span>
+        </div>
+        <label class="switch-row">
+          <div><div class="sr-t">Arrancar com o Windows</div><div class="sr-d">Abre automaticamente ao iniciar sessão.</div></div>
+          <span class="switch"><input type="checkbox" id="swStartup"><span class="slider"></span></span>
+        </label>
+        <label class="switch-row">
+          <div><div class="sr-t">Arrancar como administrador</div><div class="sr-d">Cria uma tarefa agendada com privilégios elevados — sem UAC a cada arranque. Requer administrador para ativar.</div></div>
+          <span class="switch"><input type="checkbox" id="swAdminStartup"><span class="slider"></span></span>
+        </label>
+        <label class="switch-row">
+          <div><div class="sr-t">Pedir administrador sempre que abrir</div><div class="sr-d">Ao abrir manualmente, pede elevação (UAC) logo no início.</div></div>
+          <span class="switch"><input type="checkbox" id="swAlwaysAdmin"><span class="slider"></span></span>
+        </label>
+      </div>
+
+      <div class="about">
+        <div class="mark-lg">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.2 4.6L19 7.3l-3.5 3.3.9 4.9L12 13.4 7.6 15.5l.9-4.9L5 7.3l4.8-.7L12 2z" fill="url(#sigGrad2)"/></svg>
+          <svg width="0" height="0"><defs><linearGradient id="sigGrad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3cc9f0"/><stop offset="1" stop-color="#4d7cfe"/></linearGradient></defs></svg>
+        </div>
+        <div>
+          <div class="about-name">DriverForge <span id="aboutVer">v1.0.0</span></div>
+          <div class="about-sub">Atualizador de drivers · fonte verificada Microsoft Update</div>
+          <div class="about-credit">Design &amp; conceito por <b>Mateus.G.P</b></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <div class="actions">
+      <button class="btn btn-ghost btn-sm" id="modalCancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="modalOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
