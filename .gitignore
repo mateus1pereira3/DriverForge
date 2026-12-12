@@ -14,6 +14,11 @@ venv/
 # Perfil do Edge gerado em runtime
 **/edgeprofile/
 
+# Ferramenta interna de licenças do autor — NUNCA distribuir (chave privada, gerador)
+licensing/
+*.pem
+license.key
+
 # SO
 Thumbs.db
 desktop.ini

@@ -65,7 +65,7 @@ function switchView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   $("view-" + name).classList.add("active");
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
-  if (name === "updates" && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
+  if (name === "updates" && S.pro && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
 }
 
 // ---------------------------------------------------------- fonte open source (SDIO)
@@ -73,48 +73,37 @@ async function loadSdio() {
   try {
     const r = await API.get("/api/source/opensource");
     if (!r || !r.ok) return;
-    $("sdioVer").textContent = r.version ? ("v" + r.version) : "disponível";
-    const get = $("btnSdioGet"), open = $("btnSdioOpen");
-    if (r.installed) {
-      get.textContent = "Reinstalar";
-      open.style.display = "";
-    } else {
-      open.style.display = "none";
-    }
+    $("sdioVer").textContent = r.version ? ("v" + r.version) : (r.ready ? "pronto" : "disponível");
   } catch (e) {
     $("sdioVer").textContent = "indisponível";
   }
 }
-async function getSdio() {
+async function updateFromBank() {
   const ok = await confirmModal(
-    "Transferir banco open source (SDIO)",
-    "Vai transferir o Snappy Driver Installer Origin do site oficial do autor. É open source (GPL); os driverpacks são da comunidade e não têm verificação WHQL da Microsoft. Nada é instalado automaticamente — abre a ferramenta para você decidir.",
-    "Transferir");
+    "Atualizar pelo banco open source",
+    "O DriverForge vai usar o banco open source dentro da app (sem abrir outro programa): cria um ponto de restauro, transfere só os driverpacks que este PC precisa e instala os drivers em falta ou melhores. Os packs são da comunidade e não têm verificação WHQL da Microsoft. Pode demorar e consumir dados. Continuar?",
+    "Atualizar agora");
   if (!ok) return;
-  $("btnSdioGet").disabled = true;
-  $("sdioMsg").textContent = "A transferir o SDIO…";
+  $("btnSdioUpdate").disabled = true;
+  $("sdioMsg").textContent = "";
+  $("sdioBar").classList.remove("hidden");
+  $("sdioBarMsg").textContent = "A preparar o banco open source…";
   try {
-    const res = await API.runJob("opensource-download", null, (j) => { $("sdioMsg").textContent = j.message; });
+    const res = await API.runJob("opensource-update", null, (j) => { $("sdioBarMsg").textContent = j.message; });
     if (res && res.ok) {
-      $("sdioMsg").textContent = "SDIO pronto (v" + (res.version || "?") + "). Clique em “Abrir banco”.";
-      $("btnSdioOpen").style.display = "";
-      $("btnSdioGet").textContent = "Reinstalar";
-      toast("Banco open source pronto", "SDIO transferido com sucesso.", "ok");
+      $("sdioMsg").textContent = (res.message || "Concluído.") + (res.detail ? ("\n\n" + res.detail) : "");
+      toast("Banco open source", res.message || "Atualização concluída.", "ok");
     } else {
-      $("sdioMsg").textContent = (res && res.error) || "Falha na transferência.";
-      toast("Não foi possível transferir", (res && res.error) || "", "bad");
+      $("sdioMsg").textContent = (res && res.error) || "Falha na atualização.";
+      toast("Não foi possível atualizar", (res && res.error) || "", "bad");
     }
   } catch (e) {
     $("sdioMsg").textContent = e.message || "Erro.";
     toast("Erro", e.message || "", "bad");
   } finally {
-    $("btnSdioGet").disabled = false;
+    $("sdioBar").classList.add("hidden");
+    $("btnSdioUpdate").disabled = false;
   }
-}
-async function openSdio() {
-  const r = await API.post("/api/source/opensource/launch", {});
-  if (r && r.ok) toast("A abrir o banco de drivers", "O SDIO vai abrir numa janela própria.", "ok");
-  else toast("Não foi possível abrir", (r && r.error) || "", "bad");
 }
 
 // ---------------------------------------------------------------- sysinfo
@@ -497,8 +486,107 @@ async function setAlwaysAdmin() {
   else { toast("Erro", r.error || "", "bad"); loadStartupStatus(); }
 }
 
+// ---------------------------------------------------------- licença / planos
+function applyTier(pro) {
+  S.pro = !!pro;
+  document.querySelectorAll(".pro-only").forEach((el) => { el.style.display = pro ? "" : "none"; });
+  document.querySelectorAll('.nav button[data-pro]').forEach((b) => { b.style.display = pro ? "" : "none"; });
+}
+async function loadLicense() {
+  try {
+    const r = await API.get("/api/license");
+    if (!r || !r.ok) return;
+    const plan = (r.plan || "basic").toUpperCase();
+    $("planBadge").textContent = plan;
+    $("planBadge").className = "plan-badge " + (r.pro ? (r.plan === "vip" ? "vip" : "pro") : "basic");
+    $("licPlan").textContent = r.pro ? plan : "Basic";
+    applyTier(r.pro);
+    if (r.activated) {
+      $("licForm").style.display = "none";
+      $("licActive").style.display = "";
+      $("licBasicNote").style.display = "none";
+      $("licEmailRow").style.display = r.email ? "" : "none";
+      $("licEmail").textContent = r.email || "—";
+      $("licExpRow").style.display = "";
+      $("licExp").textContent = r.exp === "lifetime" ? "Vitalícia" : (r.exp || "—");
+      $("licMsg").textContent = "";
+    } else {
+      $("licForm").style.display = "";
+      $("licActive").style.display = "none";
+      $("licBasicNote").style.display = "";
+      $("licEmailRow").style.display = "none";
+      $("licExpRow").style.display = "none";
+      $("licMsg").textContent = r.reason || "";
+    }
+  } catch (e) { /* mantém Basic */ }
+}
+async function activateLicense() {
+  const key = $("licKey").value.trim();
+  if (!key) { $("licMsg").textContent = "Cole a sua chave."; return; }
+  $("btnLicActivate").disabled = true;
+  $("licMsg").textContent = "A validar…";
+  try {
+    const r = await API.post("/api/license/activate", { key });
+    if (r && r.ok) {
+      toast("Licença ativada", (r.plan || "").toUpperCase() + " desbloqueada.", "ok");
+      $("licKey").value = "";
+      await loadLicense();
+    } else {
+      $("licMsg").textContent = (r && r.error) || "Licença inválida.";
+    }
+  } catch (e) { $("licMsg").textContent = e.message || "Erro."; }
+  finally { $("btnLicActivate").disabled = false; }
+}
+async function removeLicense() {
+  const ok = await confirmModal("Remover licença",
+    "A app volta ao plano Basic (só atualizações pela Microsoft). Continuar?", "Remover");
+  if (!ok) return;
+  try { await API.post("/api/license/deactivate", {}); } catch (e) {}
+  toast("Licença removida", "Voltou ao plano Basic.", "");
+  switchView("dash");
+  await loadLicense();
+}
+
+// ---------------------------------------------------------- Microsoft Update Catalog
+async function catalogSearch() {
+  const q = $("catQuery").value.trim();
+  if (!q) { toast("Indique um dispositivo", "Escreva um nome ou Hardware ID.", ""); return; }
+  $("btnCatSearch").disabled = true;
+  $("catRows").innerHTML = '<div class="empty"><div class="spinner"></div><p>A procurar no catálogo…</p></div>';
+  try {
+    const r = await API.runJob("catalog-search", { query: q });
+    if (!r || !r.ok) { $("catRows").innerHTML = `<div class="empty"><p>${esc((r && r.error) || "Sem resultados.")}</p></div>`; return; }
+    if (!r.results.length) { $("catRows").innerHTML = '<div class="empty"><p>Nada encontrado no catálogo para esse termo.</p></div>'; return; }
+    S.catResults = r.results;
+    $("catRows").innerHTML = r.results.map((d, i) => `
+      <div class="row">
+        <div class="info">
+          <div class="t">${esc(d.title)}</div>
+          <div class="m"><span>${esc(d.classification)}</span><span>${esc(d.updated)}</span>${d.version && d.version !== "n/a" ? "<span>v" + esc(d.version) + "</span>" : ""}${d.size ? "<span>" + esc(d.size) + "</span>" : ""}</div>
+        </div>
+        <div class="right"><button class="btn btn-ghost btn-sm" data-cat="${i}">Instalar</button></div>
+      </div>`).join("");
+    $("catRows").querySelectorAll("[data-cat]").forEach((b) => { b.onclick = () => catalogInstall(+b.dataset.cat, b); });
+  } catch (e) {
+    $("catRows").innerHTML = `<div class="empty"><p>${esc(e.message || "Erro na pesquisa.")}</p></div>`;
+  } finally { $("btnCatSearch").disabled = false; }
+}
+async function catalogInstall(i, btn) {
+  const d = (S.catResults || [])[i];
+  if (!d) return;
+  const ok = await confirmModal("Instalar do catálogo",
+    `Instalar “${d.title}” a partir do Microsoft Update Catalog? É um driver assinado (WHQL). Requer administrador.`, "Instalar");
+  if (!ok) return;
+  btn.disabled = true; btn.textContent = "A instalar…";
+  try {
+    const r = await API.runJob("catalog-install", { id: d.id, title: d.title });
+    if (r && r.ok) { toast("Catálogo Microsoft", r.message || "Instalado.", "ok"); btn.textContent = "Concluído"; }
+    else { toast("Não foi possível instalar", (r && r.error) || "", "bad"); btn.disabled = false; btn.textContent = "Instalar"; }
+  } catch (e) { toast("Erro", e.message || "", "bad"); btn.disabled = false; btn.textContent = "Instalar"; }
+}
+
 // ---------------------------------------------------------------- wire
-function init() {
+async function init() {
   $("nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) switchView(b.dataset.view); });
   $("btnScan").onclick = doScan;
   $("btnGotoUpdates").onclick = () => switchView("updates");
@@ -513,16 +601,20 @@ function init() {
   $("btnApplyApp").onclick = applyAppUpdate;
   $("btnCleanScan").onclick = cleanScan;
   $("btnCleanRun").onclick = cleanRun;
-  $("btnSdioGet").onclick = getSdio;
-  $("btnSdioOpen").onclick = openSdio;
+  $("btnSdioUpdate").onclick = updateFromBank;
   $("btnStartupRefresh").onclick = startupRefresh;
+  $("btnCatSearch").onclick = catalogSearch;
+  $("catQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") catalogSearch(); });
+  $("btnLicActivate").onclick = activateLicense;
+  $("btnLicRemove").onclick = removeLicense;
   $("swStartup").addEventListener("change", setAutostart);
   $("swAdminStartup").addEventListener("change", setAutostart);
   $("swAlwaysAdmin").addEventListener("change", setAlwaysAdmin);
   loadSystem();
   loadAdmin();
   loadAppInfo();
+  await loadLicense();
   loadStartupStatus();
-  startupRefresh();
+  if (S.pro) startupRefresh();
 }
 document.addEventListener("DOMContentLoaded", init);

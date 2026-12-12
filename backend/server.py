@@ -14,6 +14,8 @@ from engine import updater  # noqa: E402
 from engine import cleaner  # noqa: E402
 from engine import startup  # noqa: E402
 from engine import opensource  # noqa: E402
+from engine import catalog  # noqa: E402
+from engine import license as licensing  # noqa: E402
 
 FRONTEND = paths.frontend_dir()
 
@@ -33,8 +35,21 @@ JOB_RUNNERS = {
     "app-update": lambda payload: updater.apply_update(payload.get("downloadUrl"), payload.get("assetName")),
     "cleaner-scan": lambda payload: cleaner.scan(),
     "cleaner-clean": lambda payload: cleaner.clean(payload.get("keys")),
-    "opensource-download": lambda payload: opensource.download(payload),
+    "opensource-update": lambda payload: opensource.update(payload),
+    "catalog-search": lambda payload: catalog.search(payload.get("query")),
+    "catalog-install": lambda payload: catalog.install(payload),
 }
+
+# Jobs exclusivos do plano Pro/VIP (Basic = só atualizar pela Microsoft).
+PRO_JOBS = {"cleaner-scan", "cleaner-clean", "optimize", "backup",
+            "restore-point", "opensource-update"}
+# Rotas exclusivas do Pro (gestão de arranque de OUTROS programas).
+PRO_ROUTES = {"/api/startup-items", "/api/startup/item"}
+
+
+def _pro_block():
+    return {"ok": False, "pro": True,
+            "error": "Função Pro. Ative uma licença Pro ou VIP nas Definições."}
 
 JOB_LABELS = {
     "scan": "A analisar o sistema…",
@@ -46,7 +61,9 @@ JOB_LABELS = {
     "app-update": "A transferir a nova versão…",
     "cleaner-scan": "A analisar ficheiros a limpar…",
     "cleaner-clean": "A limpar…",
-    "opensource-download": "A transferir o SDIO (banco open source)…",
+    "opensource-update": "A atualizar pelo banco open source (pode demorar)…",
+    "catalog-search": "A procurar no Microsoft Update Catalog…",
+    "catalog-install": "A transferir e instalar do catálogo…",
 }
 
 
@@ -143,10 +160,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/app-update":
             self._send_json(updater.check_update())
             return
+        if path == "/api/license":
+            self._send_json(licensing.status())
+            return
         if path == "/api/startup":
             self._send_json(startup.status())
             return
         if path == "/api/startup-items":
+            if not licensing.is_pro():
+                self._send_json(_pro_block())
+                return
             self._send_json(startup.list_startup_items())
             return
         if path == "/api/source/opensource":
@@ -174,8 +197,17 @@ class Handler(BaseHTTPRequestHandler):
             if kind not in JOB_RUNNERS:
                 self._send_json({"ok": False, "error": "Tipo de job inválido"}, 400)
                 return
+            if kind in PRO_JOBS and not licensing.is_pro():
+                self._send_json(_pro_block())
+                return
             job_id = start_job(kind, payload)
             self._send_json({"ok": True, "jobId": job_id})
+            return
+        if path == "/api/license/activate":
+            self._send_json(licensing.activate(self._read_body()))
+            return
+        if path == "/api/license/deactivate":
+            self._send_json(licensing.deactivate(self._read_body()))
             return
         if path == "/api/startup/autostart":
             p = self._read_body()
@@ -186,11 +218,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(startup.set_always_admin(bool(p.get("enabled"))))
             return
         if path == "/api/startup/item":
+            if not licensing.is_pro():
+                self._send_json(_pro_block())
+                return
             p = self._read_body()
             self._send_json(startup.set_startup_item(p.get("id"), bool(p.get("enabled"))))
-            return
-        if path == "/api/source/opensource/launch":
-            self._send_json(opensource.launch(self._read_body()))
             return
         if path == "/api/shutdown":
             self._send_json({"ok": True})

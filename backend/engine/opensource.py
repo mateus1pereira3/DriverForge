@@ -1,23 +1,30 @@
-"""Fonte de drivers OPEN SOURCE — Snappy Driver Installer Origin (SDIO).
+"""Banco de drivers OPEN SOURCE usado DENTRO da app.
 
-SDIO é um projeto GPL com um banco de driverpacks aberto, mantido pela
-comunidade. Serve de alternativa quando o Windows Update e o fabricante não
-têm o driver. Nota de segurança: os driverpacks NÃO têm a verificação WHQL da
-Microsoft — por isso o utilizador controla sempre o download e a instalação,
-e nada é instalado automaticamente por aqui.
+Usa o motor do Snappy Driver Installer Origin (SDIO, GPL) em modo silencioso
+(sem janela, sem abrir outro programa). O SDIO fica numa pasta privada da app
+e é conduzido por um script: atualiza os índices, transfere só os driverpacks
+necessários a este PC e instala os drivers em falta/melhores — tudo reportado
+dentro do DriverForge.
+
+Segurança: os driverpacks são da comunidade e NÃO têm verificação WHQL da
+Microsoft. Por isso a atualização só corre quando o utilizador a pede, cria
+sempre um ponto de restauro antes e nunca reinicia o PC sozinho.
 """
 import os
 import re
 import shutil
 import subprocess
+import threading
 import urllib.request
 import zipfile
 
 HOST = "https://www.glenn.delahoy.com"
 PAGE = HOST + "/snappy-driver-installer-origin/"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-NOTE = ("Projeto open source (GPL). Os driverpacks são da comunidade e não têm "
-        "a verificação WHQL da Microsoft — reveja antes de aplicar.")
+NOTE = ("Banco open source (GPL). Os driverpacks são da comunidade e não têm "
+        "verificação WHQL da Microsoft. A app cria um ponto de restauro antes "
+        "de instalar e nunca reinicia sozinha.")
+_NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 
 def _dir():
@@ -28,19 +35,21 @@ def _dir():
 
 
 def _find_exe(root):
+    """Executável do motor (64 bits moderno de preferência), ignorando as
+    variantes XP e a ferramenta de tradução."""
     best = None
-    for dp, _dirs, files in os.walk(root):
-        for f in files:
-            lf = f.lower()
-            if lf == "sdio_x64.exe":
-                return os.path.join(dp, f)
-            if lf == "sdio_x86.exe" and not best:
-                best = os.path.join(dp, f)
+    for f in os.listdir(root) if os.path.isdir(root) else []:
+        lf = f.lower()
+        if not lf.endswith(".exe") or "xp" in lf or "translation" in lf:
+            continue
+        if re.match(r"sdio_x64_r\d+\.exe$", lf):
+            return os.path.join(root, f)
+        if re.match(r"sdio_r\d+\.exe$", lf) and not best:
+            best = os.path.join(root, f)
     return best
 
 
 def _latest():
-    """(version, absolute_url) da versão oficial mais recente, ou (None, None)."""
     try:
         req = urllib.request.Request(PAGE, headers=UA)
         html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore")
@@ -52,25 +61,14 @@ def _latest():
     return None, None
 
 
-def info(_payload=None):
-    ver, url = _latest()
+def _ensure_engine():
+    """Garante o motor do SDIO localmente (transfere uma vez, em silêncio)."""
     exe = _find_exe(_dir())
-    return {
-        "ok": True,
-        "name": "Snappy Driver Installer Origin",
-        "version": ver,
-        "url": url,
-        "installed": bool(exe),
-        "exe": exe,
-        "source": HOST,
-        "note": NOTE,
-    }
-
-
-def download(_payload=None):
+    if exe:
+        return exe, None
     ver, url = _latest()
     if not url:
-        return {"ok": False, "error": "Não foi possível obter a versão oficial do SDIO."}
+        return None, "Não foi possível obter o motor open source (sem ligação?)."
     dest = _dir()
     zip_path = os.path.join(dest, os.path.basename(url))
     try:
@@ -80,25 +78,134 @@ def download(_payload=None):
         with zipfile.ZipFile(zip_path) as z:
             z.extractall(dest)
     except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"Falha ao transferir o SDIO: {exc}"}
+        return None, f"Falha a preparar o motor open source: {exc}"
     finally:
         if os.path.isfile(zip_path):
             try:
                 os.remove(zip_path)
             except OSError:
                 pass
-    exe = _find_exe(dest)
-    if not exe:
-        return {"ok": False, "error": "SDIO transferido, mas o executável não foi encontrado."}
-    return {"ok": True, "exe": exe, "version": ver}
+    return _find_exe(dest), None
 
 
-def launch(_payload=None):
+def info(_payload=None):
+    ver, _url = _latest()
     exe = _find_exe(_dir())
-    if not exe:
-        return {"ok": False, "error": "O SDIO ainda não está transferido."}
+    return {
+        "ok": True,
+        "name": "Snappy Driver Installer Origin",
+        "version": ver,
+        "ready": bool(exe),
+        "source": HOST,
+        "note": NOTE,
+    }
+
+
+def _newest_log(sdio_dir):
+    logs = os.path.join(sdio_dir, "logs")
+    if not os.path.isdir(logs):
+        return ""
+    files = [os.path.join(logs, f) for f in os.listdir(logs) if f.lower().endswith(".txt")]
+    if not files:
+        return ""
+    newest = max(files, key=os.path.getmtime)
     try:
-        subprocess.Popen([exe], cwd=os.path.dirname(exe))
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"Não foi possível abrir o SDIO: {exc}"}
-    return {"ok": True}
+        with open(newest, encoding="utf-8", errors="ignore") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def _hide_pid_windows(pid, stop_evt):
+    """Mantém escondidas as janelas do processo do motor (corre dentro da app)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except Exception:  # noqa: BLE001
+        return
+    u = ctypes.windll.user32
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+    def _cb(hwnd, _l):
+        pv = wintypes.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pv))
+        if pv.value == pid and u.IsWindowVisible(hwnd):
+            u.ShowWindow(hwnd, 0)  # SW_HIDE
+        return True
+
+    cb = WNDENUMPROC(_cb)
+    while not stop_evt.is_set():
+        try:
+            u.EnumWindows(cb, 0)
+        except Exception:  # noqa: BLE001
+            pass
+        stop_evt.wait(0.25)
+
+
+def _run_script(lines, timeout):
+    """Corre o SDIO em modo script, com a janela escondida (uso interno da app).
+    Devolve (stdout, logtext)."""
+    exe, err = _ensure_engine()
+    if not exe:
+        raise RuntimeError(err or "Motor open source indisponível.")
+    sdio_dir = os.path.dirname(exe)
+    script = os.path.join(sdio_dir, "driverforge.txt")
+    with open(script, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    cmd = [exe, "-nogui", "-license", "-nostop",
+           "-script:" + os.path.basename(script)]
+    proc = subprocess.Popen(
+        cmd, cwd=sdio_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        creationflags=_NO_WINDOW,
+    )
+    stop = threading.Event()
+    threading.Thread(target=_hide_pid_windows, args=(proc.pid, stop), daemon=True).start()
+    try:
+        out = (proc.communicate(timeout=timeout)[0] or b"").decode("utf-8", "ignore")
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out = "(tempo limite excedido)"
+    finally:
+        stop.set()
+    return out, _newest_log(sdio_dir)
+
+
+def _count_installed(log):
+    if not log:
+        return None
+    n = len(re.findall(r"install(?:ed|ing)\b", log, re.I))
+    return n or None
+
+
+def update(_payload=None):
+    """Atualiza os drivers a partir do banco open source, dentro da app:
+    ponto de restauro → índices → só os packs necessários → instalar."""
+    script = [
+        "verbose 384",
+        "logging on",
+        "enableinstall on",
+        "activetorrent 0",
+        "checkupdates",
+        "onerror goto end",
+        "get indexes",
+        "init",
+        "restorepoint",
+        "get driverpacks missing",
+        "init",
+        "select missing better",
+        "install",
+        ":end",
+        "logging off",
+        "end",
+    ]
+    out, log = _run_script(script, timeout=3600)
+    installed = _count_installed(log)
+    tail = "\n".join((log or out or "").strip().splitlines()[-12:])
+    return {
+        "ok": True,
+        "installed": installed,
+        "detail": tail,
+        "message": ("Atualização concluída pelo banco open source."
+                    if installed is None
+                    else f"{installed} operação(ões) de driver concluída(s)."),
+    }

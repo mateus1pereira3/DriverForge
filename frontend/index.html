@@ -17,7 +17,7 @@
       </div>
       <div>
         <div class="name"><b>Driver</b><span>Forge</span></div>
-        <div class="ver">v1.0 · WINDOWS</div>
+        <div class="ver">v1.0 · <span id="planBadge" class="plan-badge">BASIC</span></div>
       </div>
     </div>
 
@@ -35,13 +35,15 @@
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
         <span class="lbl">Drivers</span>
       </button>
-      <button data-view="backup">
+      <button data-view="backup" data-pro="1">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg>
         <span class="lbl">Backup</span>
+        <span class="pro-tag">PRO</span>
       </button>
-      <button data-view="cleaner">
+      <button data-view="cleaner" data-pro="1">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 3l-6 6M14 4l6 6M12 10l-7 7a2.8 2.8 0 0 0 4 4l7-7"/><path d="M5 17l-2 4 4-2"/></svg>
         <span class="lbl">Limpeza</span>
+        <span class="pro-tag">PRO</span>
       </button>
       <button data-view="system">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
@@ -136,23 +138,36 @@
       </div>
 
       <div class="section-h" style="margin-top:28px">
-        <h2>Outra fonte — banco open source</h2>
-        <span class="hint">Snappy Driver Installer Origin · GPL</span>
+        <h2>Catálogo Microsoft Update</h2>
+        <span class="hint">Fonte verificada · drivers WHQL assinados</span>
       </div>
       <div class="panel">
+        <div class="toolbar" style="padding:16px 18px 2px">
+          <input class="input" id="catQuery" placeholder="Nome do dispositivo ou Hardware ID (ex.: Realtek PCIe GbE)">
+          <button class="btn btn-primary btn-sm" id="btnCatSearch">Procurar</button>
+        </div>
+        <div class="rows" id="catRows"><div class="empty"><p>Procure um driver assinado no catálogo oficial da Microsoft.</p></div></div>
+      </div>
+
+      <div class="section-h pro-only" style="margin-top:28px">
+        <h2>Banco de drivers open source</h2>
+        <span class="hint">Snappy Driver Installer Origin · GPL</span>
+        <span class="pro-tag">PRO</span>
+      </div>
+      <div class="panel pro-only">
         <div class="src">
           <div class="src-ic">
             <svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2.5"/></svg>
           </div>
           <div class="src-main">
-            <div class="src-name">Snappy Driver Installer Origin <span class="src-ver" id="sdioVer">a verificar…</span></div>
-            <div class="src-desc">Banco de drivers aberto, mantido pela comunidade. Útil quando o Windows Update e o fabricante não têm o driver certo. <b>Os packs não têm verificação WHQL da Microsoft</b> — o download e a instalação ficam sempre sob o seu controlo.</div>
+            <div class="src-name">Banco de drivers open source <span class="src-ver" id="sdioVer">a verificar…</span></div>
+            <div class="src-desc">Usado dentro do DriverForge — não abre nenhum programa à parte. Quando o Windows Update não tem o driver, procura no banco open source, transfere só o que este PC precisa e instala, criando um <b>ponto de restauro</b> antes. <b>Os packs são da comunidade (sem verificação WHQL)</b>.</div>
           </div>
           <div class="src-actions">
-            <button class="btn btn-primary btn-sm" id="btnSdioGet">Transferir</button>
-            <button class="btn btn-ghost btn-sm" id="btnSdioOpen" style="display:none">Abrir banco</button>
+            <button class="btn btn-primary btn-sm" id="btnSdioUpdate">Atualizar pelo banco</button>
           </div>
         </div>
+        <div class="scanbar hidden" id="sdioBar"><div class="spinner"></div><span id="sdioBarMsg">A trabalhar…</span></div>
         <div class="src-msg" id="sdioMsg"></div>
       </div>
     </section>
@@ -219,7 +234,23 @@
     <section class="view" id="view-settings">
       <div class="section-h"><h2>Definições</h2></div>
       <div class="cards">
-        <div class="card">
+        <div class="card" style="grid-column:1/-1">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>Plano e licença</h3>
+          <div class="kv"><span>Plano atual</span><b id="licPlan">Basic</b></div>
+          <div class="kv" id="licEmailRow" style="display:none"><span>Licenciado a</span><b id="licEmail">—</b></div>
+          <div class="kv" id="licExpRow" style="display:none"><span>Validade</span><b id="licExp">—</b></div>
+          <p id="licBasicNote">A versão <b>Basic</b> atualiza drivers só pela Microsoft (Windows Update e Catálogo). Ative uma licença <b>Pro</b> ou <b>VIP</b> para desbloquear o banco open source, a limpeza, o backup e a otimização automática.</p>
+          <div id="licForm" style="display:flex;gap:10px;margin-top:14px">
+            <input class="input" id="licKey" placeholder="Cole a sua chave (DF1.…)" autocomplete="off">
+            <button class="btn btn-primary btn-sm" id="btnLicActivate">Ativar</button>
+          </div>
+          <div id="licActive" style="display:none;margin-top:14px">
+            <button class="btn btn-ghost btn-sm" id="btnLicRemove">Remover licença</button>
+          </div>
+          <div class="src-msg" id="licMsg"></div>
+        </div>
+        <div class="card pro-only">
           <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M12 2v6M12 2l3 3M12 2L9 5"/><rect x="4" y="9" width="16" height="11" rx="2"/></svg></div>
           <h3>Otimização automática</h3>
           <p>Num clique: cria um ponto de restauro, faz backup dos drivers e instala todas as atualizações verificadas. Requer administrador.</p>

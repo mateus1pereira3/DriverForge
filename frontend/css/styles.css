@@ -352,4 +352,17 @@ body {
   max-width:70ch; }
 .src-desc b { color:var(--warn); font-weight:650; }
 .src-actions { flex:0 0 auto; display:flex; gap:10px; align-items:center; }
-.src-msg:not(:empty) { padding:0 22px 18px; font-size:13px; color:var(--txt-dim); }
+.src-msg:not(:empty) { padding:0 22px 18px; font-size:13px; color:var(--txt-dim); white-space:pre-wrap; line-height:1.5; }
+
+/* ---- Planos / licença ---- */
+.plan-badge { font-weight:700; letter-spacing:.4px; }
+.plan-badge.basic { color:var(--txt-faint); }
+.plan-badge.pro { background:linear-gradient(90deg,var(--sig-1),var(--sig-2,#4d7cfe));
+  -webkit-background-clip:text; background-clip:text; color:transparent; }
+.plan-badge.vip { background:linear-gradient(90deg,#ffd27a,#f2a93c);
+  -webkit-background-clip:text; background-clip:text; color:transparent; }
+.pro-tag { font-size:9px; font-weight:800; letter-spacing:.6px; color:#04121f;
+  background:linear-gradient(90deg,var(--sig-1),#4d7cfe); border-radius:5px;
+  padding:1px 5px; margin-left:auto; align-self:center; }
+.nav button .pro-tag { margin-left:8px; }
+#catQuery { flex:1; }

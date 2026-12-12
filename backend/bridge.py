@@ -8,8 +8,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import server  # noqa: E402  (reutiliza JOB_RUNNERS, start_job, get_job)
+import server  # noqa: E402  (reutiliza JOB_RUNNERS, start_job, get_job, PRO_*)
 from engine import core, updater, startup, opensource  # noqa: E402
+from engine import license as licensing  # noqa: E402
 
 
 class Api:
@@ -25,9 +26,13 @@ class Api:
             return updater.app_info()
         if p == "/api/app-update":
             return updater.check_update()
+        if p == "/api/license":
+            return licensing.status()
         if p == "/api/startup":
             return startup.status()
         if p == "/api/startup-items":
+            if not licensing.is_pro():
+                return server._pro_block()
             return startup.list_startup_items()
         if p == "/api/source/opensource":
             return opensource.info()
@@ -46,13 +51,19 @@ class Api:
             kind = b.get("kind")
             if kind not in server.JOB_RUNNERS:
                 return {"ok": False, "error": "Tipo de job inválido"}
+            if kind in server.PRO_JOBS and not licensing.is_pro():
+                return server._pro_block()
             return {"ok": True, "jobId": server.start_job(kind, b)}
+        if p == "/api/license/activate":
+            return licensing.activate(b)
+        if p == "/api/license/deactivate":
+            return licensing.deactivate(b)
         if p == "/api/startup/autostart":
             return startup.set_autostart(bool(b.get("enabled")), bool(b.get("admin")))
         if p == "/api/startup/always-admin":
             return startup.set_always_admin(bool(b.get("enabled")))
         if p == "/api/startup/item":
+            if not licensing.is_pro():
+                return server._pro_block()
             return startup.set_startup_item(b.get("id"), bool(b.get("enabled")))
-        if p == "/api/source/opensource/launch":
-            return opensource.launch(b)
         return {"ok": False, "error": "Rota desconhecida"}
