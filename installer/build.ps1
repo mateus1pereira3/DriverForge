@@ -11,6 +11,7 @@ if ($LASTEXITCODE -ne 0) { python -m pip install pywebview }
 
 Write-Host "==> A construir DriverForge.exe (aplicação nativa)..." -ForegroundColor Cyan
 python -m PyInstaller --noconfirm --clean --onefile --name DriverForge --noconsole `
+    --icon "$root/assets/DriverForge.ico" `
     --collect-all webview --collect-all clr_loader --collect-all pythonnet --hidden-import clr `
     --distpath "$root/dist" --workpath "$root/build/work" --specpath "$root/build" `
     --add-data "$root/backend/ps;ps" `
