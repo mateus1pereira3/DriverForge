@@ -359,7 +359,7 @@ body {
 .plan-badge.basic { color:var(--txt-faint); }
 .plan-badge.pro { color:var(--sig-1); }
 .plan-badge.vip { color:#f2a93c; }
-.pro-tag { font-size:9px; font-weight:800; letter-spacing:.6px; color:#04121f;
+.pro-tag { font-size:11px; font-weight:800; letter-spacing:.6px; color:#04121f;
   background:linear-gradient(90deg,var(--sig-1),#4d7cfe); border-radius:5px;
   padding:1px 5px; margin-left:auto; align-self:center; }
 .nav button .pro-tag { margin-left:8px; }
