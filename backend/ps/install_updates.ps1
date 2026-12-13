@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Descarrega e instala drivers selecionados da fonte verificada (Windows Update).
 # Requer privilégios de administrador.
 # -IdsCsv : lista de UpdateIDs separada por vírgula. Vazio = instala todos.

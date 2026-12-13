@@ -64,17 +64,23 @@ def scan():
 
     # Pontuação de saúde (0-100): dispositivos com problema pesam mais;
     # antigos/não assinados pesam pouco e com limite, para não distorcer.
-    score = 100
-    score -= min(problems * 15, 45)
-    score -= min(unsigned * 5, 15)
-    score -= min(outdated * 1, 20)
-    score = max(0, min(100, score))
+    # Se a análise de drivers falhou, NÃO inventamos uma pontuação — fica nula
+    # para a interface mostrar o erro em vez de "sistema saudável".
+    if not result["ok"]:
+        score = None
+    else:
+        score = 100
+        score -= min(problems * 15, 45)
+        score -= min(unsigned * 5, 15)
+        score -= min(outdated * 1, 20)
+        score = max(0, min(100, score))
 
     result["summary"] = {
-        "totalDrivers": total,
+        "totalDrivers": total if result["ok"] else None,
         "outdated": outdated,
         "unsigned": unsigned,
         "problemDevices": problems,
+        "devicesFailed": not devices.get("ok"),
         "healthScore": score,
         "scannedAt": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
@@ -122,7 +128,19 @@ def auto_optimize():
     bk = backup_drivers()
     steps.append({"step": "backup", "ok": bool(bk.get("ok")),
                   "detail": bk.get("destination") or bk.get("error")})
+
+    # Rede de segurança: só instala se houver ponto de restauro OU backup.
+    # Se os dois falharem, aborta para não mexer nos drivers sem rede.
+    if not (rp.get("ok") or bk.get("ok")):
+        steps.append({"step": "install", "ok": False,
+                      "detail": "Cancelado: sem ponto de restauro nem backup, "
+                                "a instalação automática não avança."})
+        return {"ok": False, "aborted": True, "steps": steps,
+                "error": "Não foi criada nenhuma rede de segurança "
+                         "(ponto de restauro e backup falharam)."}
+
     inst = install_updates(None)
     steps.append({"step": "install", "ok": bool(inst.get("ok")),
                   "detail": (f"{inst.get('installed', 0)} driver(s)" if inst.get("ok") else inst.get("error"))})
-    return {"ok": True, "steps": steps, "rebootRequired": bool(inst.get("rebootRequired"))}
+    return {"ok": bool(inst.get("ok")), "steps": steps,
+            "rebootRequired": bool(inst.get("rebootRequired"))}

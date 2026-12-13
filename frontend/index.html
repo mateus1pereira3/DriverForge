@@ -17,7 +17,7 @@
       </div>
       <div>
         <div class="name"><b>Driver</b><span>Forge</span></div>
-        <div class="ver">v1.1 · <span id="planBadge" class="plan-badge">BASIC</span></div>
+        <div class="ver">v1.1.1 · <span id="planBadge" class="plan-badge">BASIC</span></div>
       </div>
     </div>
 
@@ -43,6 +43,11 @@
       <button data-view="cleaner" data-pro="1">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 3l-6 6M14 4l6 6M12 10l-7 7a2.8 2.8 0 0 0 4 4l7-7"/><path d="M5 17l-2 4 4-2"/></svg>
         <span class="lbl">Limpeza</span>
+        <span class="pro-tag">PRO</span>
+      </button>
+      <button data-view="repairs" data-pro="1">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>
+        <span class="lbl">Reparações</span>
         <span class="pro-tag">PRO</span>
       </button>
       <button data-view="system">
@@ -222,6 +227,48 @@
       <div class="panel" id="startupPanel">
         <div class="empty"><h3>Sem dados</h3><p>Clique em “Atualizar lista”.</p></div>
       </div>
+    </section>
+
+    <!-- ---------- Reparações ---------- -->
+    <section class="view" id="view-repairs">
+      <div class="section-h">
+        <h2>Reparações</h2>
+        <span class="hint">Ecrãs azuis e problemas de som, gráfica e rede</span>
+        <span class="spacer"></span>
+        <button class="btn btn-primary btn-sm" id="btnDiag">Vasculhar o sistema</button>
+      </div>
+      <div class="panel" id="diagPanel">
+        <div class="empty"><div class="big">🩺</div><h3>Vasculhe o sistema</h3><p>Procura ecrãs azuis (BSOD), encerramentos inesperados e dispositivos de som, gráfica e rede com problemas.</p></div>
+      </div>
+
+      <div class="section-h" style="margin-top:28px"><h2>Correções rápidas</h2><span class="hint">Cada uma pede administrador</span></div>
+      <div class="cards">
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M14 7l3 3M3 21l3-1 11-11a2.1 2.1 0 0 0-3-3L3 17l-1 3z"/></svg></div>
+          <h3>Ficheiros do sistema</h3>
+          <p>Verifica e repara ficheiros do Windows danificados (SFC + DISM). É o primeiro passo contra ecrãs azuis. Pode demorar vários minutos.</p>
+          <button class="btn btn-primary" id="btnFixSystem">Verificar e reparar</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8a5 5 0 0 1 0 8"/></svg></div>
+          <h3>Som</h3>
+          <p>Reinicia os serviços de áudio e recarrega os dispositivos de som.</p>
+          <button class="btn btn-primary" id="btnFixSound">Reparar som</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <h3>Gráfica</h3>
+          <p>Reinicia o adaptador gráfico. O ecrã pode piscar por instantes.</p>
+          <button class="btn btn-primary" id="btnFixGraphics">Reparar gráfica</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M12 20h.01M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/></svg></div>
+          <h3>Rede</h3>
+          <p>Repõe a pilha de rede (Winsock/IP), limpa o DNS e renova o IP. Requer reiniciar.</p>
+          <button class="btn btn-primary" id="btnFixNetwork">Reparar rede</button>
+        </div>
+      </div>
+      <div class="src-msg" id="repairMsg"></div>
     </section>
 
     <!-- ---------- Sistema ---------- -->

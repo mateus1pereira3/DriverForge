@@ -199,13 +199,38 @@ def update(_payload=None):
         "end",
     ]
     out, log = _run_script(script, timeout=3600)
+    text = ((log or "") + "\n" + (out or "")).strip()
+    low = text.lower()
     installed = _count_installed(log)
-    tail = "\n".join((log or out or "").strip().splitlines()[-12:])
+    tail = "\n".join(text.splitlines()[-14:])
+
+    # O SDIO transfere os driverpacks por BitTorrent. Se isso falhar (rede ou
+    # firewall a bloquear o torrent, ou sem seeds), não houve atualização
+    # nenhuma — não mentimos a dizer "concluída".
+    torrent_fail = ("download failed" in low) or ("torrent" in low and "failed" in low)
+    if torrent_fail and not installed:
+        return {
+            "ok": False,
+            "source": "torrent",
+            "error": ("O banco open source transfere os driverpacks por BitTorrent "
+                      "e a transferência falhou. Em geral é a rede ou a firewall a "
+                      "bloquear o BitTorrent (porta 50171 / DHT), ou não havia seeds "
+                      "nesse momento. Tente mais tarde. A atualização pela Microsoft "
+                      "(Windows Update e Catálogo) não depende disto e continua a "
+                      "funcionar normalmente."),
+            "detail": tail,
+        }
+    if installed:
+        return {
+            "ok": True,
+            "installed": installed,
+            "message": f"{installed} operação(ões) de driver concluída(s) pelo banco open source.",
+            "detail": tail,
+        }
     return {
         "ok": True,
-        "installed": installed,
+        "installed": 0,
+        "message": ("Nada a instalar pelo banco open source "
+                    "(sem packs em falta ou sem alterações)."),
         "detail": tail,
-        "message": ("Atualização concluída pelo banco open source."
-                    if installed is None
-                    else f"{installed} operação(ões) de driver concluída(s)."),
     }

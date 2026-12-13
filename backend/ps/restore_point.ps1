@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Cria um ponto de restauro do sistema antes de instalar drivers.
 # Requer administrador e Proteção do Sistema ativa.
 param([string]$Description = "DriverForge - antes de atualizar drivers")

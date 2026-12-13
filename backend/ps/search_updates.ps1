@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Procura drivers desatualizados/em falta na fonte pública verificada da Microsoft
 # (Windows Update Agent). Só devolve updates do tipo Driver, todos WHQL-assinados.
 $ErrorActionPreference = 'Stop'

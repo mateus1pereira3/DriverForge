@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Dispositivos PnP presentes e os que têm problemas (fonte: Get-PnpDevice).
 $ErrorActionPreference = 'Stop'
 try {

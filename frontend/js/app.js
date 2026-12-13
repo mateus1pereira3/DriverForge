@@ -66,6 +66,7 @@ function switchView(name) {
   $("view-" + name).classList.add("active");
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "updates" && S.pro && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
+  if (name === "repairs" && S.pro && !S.diagLoaded) { runDiag(); }
 }
 
 // ---------------------------------------------------------- fonte open source (SDIO)
@@ -94,7 +95,8 @@ async function updateFromBank() {
       $("sdioMsg").textContent = (res.message || "Concluído.") + (res.detail ? ("\n\n" + res.detail) : "");
       toast("Banco open source", res.message || "Atualização concluída.", "ok");
     } else {
-      $("sdioMsg").textContent = (res && res.error) || "Falha na atualização.";
+      $("sdioMsg").textContent = ((res && res.error) || "Falha na atualização.")
+        + (res && res.detail ? ("\n\n" + res.detail) : "");
       toast("Não foi possível atualizar", (res && res.error) || "", "bad");
     }
   } catch (e) {
@@ -146,17 +148,28 @@ async function doScan() {
   $("scoreLabel").textContent = "A analisar…";
   try {
     const res = await API.runJob("scan", null, (j) => { $("scanMsg").textContent = j.message; });
+    if (!res || !res.ok) { throw new Error((res && res.driversError) || "A análise falhou."); }
     S.scan = res;
     $("gauge").classList.remove("scanning");
     renderDashboard();
     renderDrivers();
+    if (res.summary && res.summary.devicesFailed) {
+      toast("Dispositivos não lidos", "Não foi possível verificar os dispositivos com problema.", "warn");
+    }
     // Encadeia a procura real na Microsoft.
     $("scanMsg").textContent = "A procurar drivers verificados na Microsoft…";
     try {
       const up = await API.runJob("search");
-      if (up.ok) { S.updates = up.updates || []; renderUpdates(); updateBadges(); recomputeWithUpdates(); }
-      else toast("Procura de atualizações indisponível", up.error || "Windows Update não respondeu", "warn");
-    } catch (e) { toast("Procura de atualizações falhou", e.message, "warn"); }
+      if (up.ok) {
+        S.updates = up.updates || [];
+        renderUpdates(); updateBadges(); recomputeWithUpdates();
+        $("stUpdates").textContent = S.updates.length;
+        updateHero();
+      } else {
+        $("stUpdates").textContent = "—";
+        toast("Procura de atualizações indisponível", up.error || "Windows Update não respondeu", "warn");
+      }
+    } catch (e) { $("stUpdates").textContent = "—"; toast("Procura de atualizações falhou", e.message, "warn"); }
     toast("Análise concluída", `${S.scan.summary.totalDrivers} drivers · ${S.scan.summary.problemDevices} problema(s)`, "ok");
   } catch (e) {
     $("gauge").classList.remove("scanning");
@@ -191,6 +204,26 @@ function renderDashboard() {
   $("heroSub").textContent = sm.problemDevices > 0
     ? `${sm.problemDevices} dispositivo(s) com problema e ${sm.totalDrivers} drivers inventariados. Veja as atualizações verificadas disponíveis.`
     : `${sm.totalDrivers} drivers inventariados, sem dispositivos com problemas. A procurar atualizações verificadas…`;
+}
+
+function updateHero() {
+  if (!S.scan) return;
+  const sm = S.scan.summary;
+  const n = (S.updates || []).length;
+  const probs = sm.problemDevices || 0;
+  if (probs > 0) {
+    $("heroTitle").textContent = "Encontrámos itens a resolver";
+    $("heroSub").textContent = `${probs} dispositivo(s) com problema`
+      + (n ? ` e ${n} atualização(ões) verificada(s) disponível(is).` : ".");
+  } else if (n > 0) {
+    $("heroTitle").textContent = `${n} atualização(ões) disponível(is)`;
+    $("heroSub").textContent = `${sm.totalDrivers} drivers inventariados. Há `
+      + `${n} driver(s) com versão verificada mais recente na Microsoft.`;
+  } else {
+    $("heroTitle").textContent = "O seu sistema está saudável";
+    $("heroSub").textContent = `${sm.totalDrivers} drivers inventariados, `
+      + "sem atualizações pendentes.";
+  }
 }
 
 // ---------------------------------------------------------------- updates
@@ -253,7 +286,7 @@ async function searchUpdates() {
   $("updatesPanel").innerHTML = `<div class="empty"><div class="spinner" style="margin:0 auto 14px"></div><h3>A procurar na Microsoft…</h3><p>Fonte oficial e verificada. Pode demorar alguns segundos.</p></div>`;
   try {
     const up = await API.runJob("search");
-    if (up.ok) { S.updates = up.updates || []; renderUpdates(); updateBadges(); recomputeWithUpdates(); if (S.scan) $("stUpdates").textContent = S.updates.length; }
+    if (up.ok) { S.updates = up.updates || []; renderUpdates(); updateBadges(); recomputeWithUpdates(); if (S.scan) { $("stUpdates").textContent = S.updates.length; updateHero(); } }
     else { $("updatesPanel").innerHTML = `<div class="empty"><h3>Não foi possível procurar</h3><p>${esc(up.error || "")}</p></div>`; }
   } catch (e) { toast("Erro", e.message, "bad"); }
   finally { $("btnSearch").disabled = false; }
@@ -360,7 +393,7 @@ async function applyAppUpdate() {
   $("btnApplyApp").disabled = true;
   toast("A transferir", "A obter a nova versão do GitHub…");
   try {
-    const res = await API.runJob("app-update", { downloadUrl: pendingUpdate.downloadUrl, assetName: pendingUpdate.assetName });
+    const res = await API.runJob("app-update");  // URL e hash vêm só do GitHub (C5)
     if (res.ok && res.updated) toast("Instalador iniciado", res.message, "ok");
     else if (res.ok) toast("Sem atualização", res.message || "", "warn");
     else toast("Falha na atualização", res.error || "", "bad");
@@ -408,9 +441,9 @@ function renderCleaner(r) {
   $("cleanerPanel").innerHTML = `<div class="clean-summary"><span class="big-n">${fmtBytes(r.totalBytes)}</span><span class="lbl">recuperável no total</span></div>
     <div class="rows">${items.map((it) => `
     <label class="row">
-      <input type="checkbox" class="chk clean-chk" data-key="${esc(it.key)}" ${it.locked ? "disabled" : "checked"}>
+      <input type="checkbox" class="chk clean-chk" data-key="${esc(it.key)}" ${it.locked ? "disabled" : (it.key === "recycle" ? "" : "checked")}>
       <div class="cls-ico">${it.sizeBytes > 0 ? "●" : "○"}</div>
-      <div class="info"><div class="t">${esc(it.label)}</div><div class="m"><span>${it.fileCount} ficheiro(s)</span>${it.locked ? '<span class="badge old">precisa de admin</span>' : ""}</div></div>
+      <div class="info"><div class="t">${esc(it.label)}</div><div class="m"><span>${it.fileCount} ficheiro(s)</span>${it.locked ? '<span class="badge old">precisa de admin</span>' : ""}${it.key === "recycle" ? '<span class="badge old">apaga definitivamente</span>' : ""}</div></div>
       <div class="right"><span class="size">${fmtBytes(it.sizeBytes)}</span></div>
     </label>`).join("")}</div>`;
   $("btnCleanRun").disabled = !items.some((i) => !i.locked);
@@ -421,7 +454,10 @@ function selectedCleanKeys() {
 async function cleanRun() {
   const keys = selectedCleanKeys();
   if (!keys.length) { toast("Nada selecionado", "Escolha o que limpar.", "warn"); return; }
-  const ok = await confirmModal("Limpar ficheiros", "Vão ser removidos ficheiros temporários e caches das categorias selecionadas. Os seus documentos não são afetados. Continuar?", "Limpar");
+  const msg = keys.includes("recycle")
+    ? "Vão ser removidos ficheiros temporários e caches. Escolheu também esvaziar a Reciclagem — isso apaga DEFINITIVAMENTE o que lá está e não pode ser recuperado. Continuar?"
+    : "Vão ser removidos ficheiros temporários e caches das categorias selecionadas. Os seus documentos não são afetados. Continuar?";
+  const ok = await confirmModal("Limpar ficheiros", msg, "Limpar");
   if (!ok) return;
   $("btnCleanRun").disabled = true; toast("A limpar", "A remover ficheiros…");
   try {
@@ -445,8 +481,8 @@ async function startupRefresh() {
         <div class="cls-ico">${esc((it.name || "?").substring(0, 2).toUpperCase())}</div>
         <div class="info"><div class="t">${esc(it.name)}</div><div class="m"><span>${esc(it.location)}</span><span style="opacity:.7">${esc((it.command || "").substring(0, 60))}</span></div></div>
         <div class="right">
-          ${it.needsAdmin ? '<span class="badge old">admin</span>' : ""}
-          <span class="switch"><input type="checkbox" class="su-chk" data-id="${esc(it.id)}" ${it.enabled ? "checked" : ""} ${it.needsAdmin ? "disabled" : ""}><span class="slider"></span></span>
+          ${it.needsAdmin && !S.isAdmin ? '<span class="badge old">admin</span>' : ""}
+          <label class="switch"><input type="checkbox" class="su-chk" data-id="${esc(it.id)}" ${it.enabled ? "checked" : ""} ${it.needsAdmin && !S.isAdmin ? "disabled" : ""}><span class="slider"></span></label>
         </div>
       </div>`).join("")}</div>`;
     panel.querySelectorAll(".su-chk").forEach((c) => c.addEventListener("change", () => toggleStartupItem(c.dataset.id, c.checked)));
@@ -457,8 +493,9 @@ async function toggleStartupItem(id, enabled) {
   try {
     const r = await API.post("/api/startup/item", { id, enabled });
     if (r.ok) toast("Arranque atualizado", enabled ? "Programa ativado no arranque." : "Programa desativado no arranque.", "ok");
-    else { toast("Não foi possível", r.error || "", "warn"); startupRefresh(); }
-  } catch (e) { toast("Erro", e.message, "bad"); startupRefresh(); }
+    else toast("Não foi possível", r.error || "", r.needsAdmin ? "warn" : "bad");
+  } catch (e) { toast("Erro", e.message, "bad"); }
+  startupRefresh();  // recarrega sempre: ids e estado ficam coerentes com o Windows
 }
 
 // ---------------------------------------------------------------- arranque próprio
@@ -585,6 +622,64 @@ async function catalogInstall(i, btn) {
   } catch (e) { toast("Erro", e.message || "", "bad"); btn.disabled = false; btn.textContent = "Instalar"; }
 }
 
+// ---------------------------------------------------------- reparações
+async function runDiag() {
+  $("btnDiag").disabled = true;
+  $("diagPanel").innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto 14px"></div><h3>A vasculhar o sistema…</h3></div>';
+  try {
+    const r = await API.runJob("repair-scan");
+    if (!r || !r.ok) { $("diagPanel").innerHTML = `<div class="empty"><p>${esc((r && r.error) || "Não foi possível diagnosticar.")}</p></div>`; return; }
+    renderDiag(r);
+  } catch (e) { $("diagPanel").innerHTML = `<div class="empty"><p>${esc(e.message || "Erro.")}</p></div>`; }
+  finally { $("btnDiag").disabled = false; S.diagLoaded = true; }
+}
+function renderDiag(r) {
+  const md = r.minidumps || {}, bugs = r.bugchecks || [], kp = r.unexpectedShutdowns || 0;
+  const cats = r.categories || {};
+  const bsodBad = bugs.length > 0 || (md.count || 0) > 0;
+  const devBad = (arr) => (arr || []).some((d) => !d.ok);
+  const devList = (arr) => ((arr || []).map((d) =>
+    `<span class="chip${d.ok ? "" : " bad"}">${esc(d.name)}${d.ok ? "" : " ⚠"}</span>`).join(" ")
+    || '<span class="muted">nenhum</span>');
+  $("diagPanel").innerHTML = `
+    <div class="diag-grid">
+      <div class="diag-stat ${bsodBad ? "warn" : "ok"}"><div class="n">${bugs.length}</div><div class="l">ecrãs azuis (BSOD) registados</div></div>
+      <div class="diag-stat ${kp > 0 ? "warn" : "ok"}"><div class="n">${kp}</div><div class="l">encerramentos inesperados</div></div>
+      <div class="diag-stat"><div class="n">${md.count || 0}</div><div class="l">minidumps${md.latest ? ` · último ${esc(md.latest)}` : ""}</div></div>
+    </div>
+    ${bugs.length
+      ? `<div class="diag-list"><h4>Últimos ecrãs azuis</h4>${bugs.slice(0, 6).map((b) => `<div class="diag-row"><b>${esc(b.time)}</b><span>${esc(b.detail)}</span></div>`).join("")}</div>`
+      : '<p class="muted" style="padding:10px 2px">Sem ecrãs azuis recentes no registo. ✓</p>'}
+    <div class="diag-devs">
+      <div class="dev-cat ${devBad(cats.sound) ? "bad" : ""}"><h4>Som</h4>${devList(cats.sound)}</div>
+      <div class="dev-cat ${devBad(cats.display) ? "bad" : ""}"><h4>Gráfica</h4>${devList(cats.display)}</div>
+      <div class="dev-cat ${devBad(cats.network) ? "bad" : ""}"><h4>Rede</h4>${devList(cats.network)}</div>
+    </div>
+    ${bsodBad ? '<p class="diag-tip">Com ecrãs azuis recentes, comece por <b>Verificar ficheiros do sistema</b> e atualize os drivers (separador Atualizações). Drivers de gráfica desatualizados são a causa mais comum.</p>' : ""}`;
+}
+async function fixRepair(kind, btn, confirmMsg) {
+  if (confirmMsg) { const ok = await confirmModal("Reparar", confirmMsg, "Reparar"); if (!ok) return; }
+  if (!S.isAdmin) {
+    await confirmModal("Precisa de administrador",
+      "Para reparar, reabra o DriverForge como administrador (clique direito → Executar como administrador).", "Entendi");
+    return;
+  }
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = "A reparar…";
+  $("repairMsg").textContent = "A trabalhar…";
+  try {
+    const r = await API.runJob(kind, null, (j) => { $("repairMsg").textContent = j.message || ""; });
+    if (r && r.ok) {
+      $("repairMsg").textContent = (r.message || "Concluído.") + (r.detail ? ("\n\n" + r.detail) : "");
+      toast("Reparação", r.message || "Concluído.", "ok");
+      if (S.diagLoaded) runDiag();
+    } else {
+      $("repairMsg").textContent = (r && r.error) || "Não foi possível.";
+      toast("Não foi possível", (r && r.error) || "", r && r.needsAdmin ? "warn" : "bad");
+    }
+  } catch (e) { $("repairMsg").textContent = e.message || "Erro."; toast("Erro", e.message || "", "bad"); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+
 // ---------------------------------------------------------------- wire
 async function init() {
   $("nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) switchView(b.dataset.view); });
@@ -607,6 +702,14 @@ async function init() {
   $("catQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") catalogSearch(); });
   $("btnLicActivate").onclick = activateLicense;
   $("btnLicRemove").onclick = removeLicense;
+  $("btnDiag").onclick = runDiag;
+  $("btnFixSystem").onclick = () => fixRepair("repair-system", $("btnFixSystem"),
+    "Vai verificar e reparar os ficheiros do sistema (SFC + DISM). Pode demorar vários minutos — não interrompa. Continuar?");
+  $("btnFixSound").onclick = () => fixRepair("repair-sound", $("btnFixSound"));
+  $("btnFixGraphics").onclick = () => fixRepair("repair-graphics", $("btnFixGraphics"),
+    "Vai reiniciar o adaptador gráfico. O ecrã pode piscar ou ficar preto por instantes. Continuar?");
+  $("btnFixNetwork").onclick = () => fixRepair("repair-network", $("btnFixNetwork"),
+    "Vai repor a rede (Winsock/IP), limpar o DNS e renovar o IP. A ligação cai por momentos e convém reiniciar depois. Continuar?");
   $("swStartup").addEventListener("change", setAutostart);
   $("swAdminStartup").addEventListener("change", setAutostart);
   $("swAlwaysAdmin").addEventListener("change", setAlwaysAdmin);

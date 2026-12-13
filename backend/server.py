@@ -15,6 +15,7 @@ from engine import cleaner  # noqa: E402
 from engine import startup  # noqa: E402
 from engine import opensource  # noqa: E402
 from engine import catalog  # noqa: E402
+from engine import repair  # noqa: E402
 from engine import license as licensing  # noqa: E402
 
 FRONTEND = paths.frontend_dir()
@@ -32,17 +33,24 @@ JOB_RUNNERS = {
     "backup": lambda payload: core.backup_drivers(payload.get("destination", "")),
     "restore-point": lambda payload: core.create_restore_point(),
     "optimize": lambda payload: core.auto_optimize(),
-    "app-update": lambda payload: updater.apply_update(payload.get("downloadUrl"), payload.get("assetName")),
+    "app-update": lambda payload: updater.apply_update(),  # ignora params do cliente (C5)
     "cleaner-scan": lambda payload: cleaner.scan(),
     "cleaner-clean": lambda payload: cleaner.clean(payload.get("keys")),
     "opensource-update": lambda payload: opensource.update(payload),
     "catalog-search": lambda payload: catalog.search(payload.get("query")),
     "catalog-install": lambda payload: catalog.install(payload),
+    "repair-scan": lambda payload: repair.scan(payload),
+    "repair-system": lambda payload: repair.fix_system(payload),
+    "repair-sound": lambda payload: repair.fix_sound(payload),
+    "repair-graphics": lambda payload: repair.fix_graphics(payload),
+    "repair-network": lambda payload: repair.fix_network(payload),
 }
 
 # Jobs exclusivos do plano Pro/VIP (Basic = só atualizar pela Microsoft).
 PRO_JOBS = {"cleaner-scan", "cleaner-clean", "optimize", "backup",
-            "restore-point", "opensource-update"}
+            "restore-point", "opensource-update",
+            "repair-scan", "repair-system", "repair-sound",
+            "repair-graphics", "repair-network"}
 # Rotas exclusivas do Pro (gestão de arranque de OUTROS programas).
 PRO_ROUTES = {"/api/startup-items", "/api/startup/item"}
 
@@ -64,6 +72,11 @@ JOB_LABELS = {
     "opensource-update": "A atualizar pelo banco open source (pode demorar)…",
     "catalog-search": "A procurar no Microsoft Update Catalog…",
     "catalog-install": "A transferir e instalar do catálogo…",
+    "repair-scan": "A vasculhar o sistema (BSOD e dispositivos)…",
+    "repair-system": "A verificar e reparar ficheiros do sistema (pode demorar)…",
+    "repair-sound": "A reparar o som…",
+    "repair-graphics": "A reparar a gráfica…",
+    "repair-network": "A reparar a rede…",
 }
 
 

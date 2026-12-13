@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Faz backup (exporta) de todos os drivers de terceiros instalados.
 # Requer administrador. -Destination : pasta de destino (opcional).
 param([string]$Destination = "")

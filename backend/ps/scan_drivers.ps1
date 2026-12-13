@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Enumera todos os drivers assinados instalados (fonte: WMI Win32_PnPSignedDriver).
 $ErrorActionPreference = 'Stop'
 try {

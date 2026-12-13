@@ -64,23 +64,26 @@ def set_autostart(enabled, admin=False):
     if not exe:
         return {"ok": False, "error": "Instale a aplicação primeiro (DriverForge-Setup.exe)."}
 
-    # Limpa ambos os métodos antes de aplicar o pedido.
+    # VALIDA antes de mexer: criar a tarefa admin, ou apagar uma tarefa já
+    # existente, exige administrador. Só mutamos depois de confirmar, para não
+    # apagar o arranque atual e falhar a seguir.
+    task_here = _task_exists()
+    need_admin = (admin and enabled) or (task_here and (not enabled or not admin))
+    if need_admin and not core.is_admin():
+        return {"ok": False, "needsAdmin": True,
+                "error": "Para alterar o arranque como administrador, "
+                         "reabra o DriverForge como administrador."}
+
+    # Seguro a partir daqui.
     _remove_run_value()
-    if admin or not enabled:
-        if _task_exists() and (not enabled or not admin):
-            if not core.is_admin():
-                return {"ok": False, "needsAdmin": True,
-                        "error": "Para alterar o arranque como administrador, reabra como administrador."}
-            subprocess.run(["schtasks", "/Delete", "/TN", TASK, "/F"],
-                           capture_output=True, creationflags=NO_WINDOW)
+    if task_here and (not enabled or not admin):
+        subprocess.run(["schtasks", "/Delete", "/TN", TASK, "/F"],
+                       capture_output=True, creationflags=NO_WINDOW)
 
     if not enabled:
         return {"ok": True, **status()}
 
     if admin:
-        if not core.is_admin():
-            return {"ok": False, "needsAdmin": True,
-                    "error": "Para arrancar como administrador, reabra o DriverForge como administrador."}
         r = subprocess.run(
             ["schtasks", "/Create", "/TN", TASK, "/TR", f'"{exe}"',
              "/SC", "ONLOGON", "/RL", "HIGHEST", "/F"],
@@ -109,57 +112,105 @@ def set_always_admin(enabled):
 
 
 # ----------------------------------------------------------------- gestor de arranque
-_DISABLED_KEY = r"Software\DriverForge\DisabledStartup"
+_DISABLED_KEY = r"Software\DriverForge\DisabledStartup"  # legado (migração)
+# Onde o próprio Windows (Gestor de Tarefas) guarda o estado ativado/desativado:
+_SA_RUN = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+_SA_FOLDER = (r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+              r"\StartupApproved\StartupFolder")
+
+
+def _startup_folders():
+    return [
+        os.path.join(os.environ.get("APPDATA", ""),
+                     r"Microsoft\Windows\Start Menu\Programs\Startup"),
+        os.path.join(os.environ.get("PROGRAMDATA", ""),
+                     r"Microsoft\Windows\Start Menu\Programs\Startup"),
+    ]
+
+
+def _approved_enabled(hive, subkey, name):
+    """Lê o estado em StartupApproved. byte0 par (0x02/0x06) = ativo,
+    ímpar (0x03/0x07) = desativado. None = sem registo (assume ativo)."""
+    try:
+        with winreg.OpenKey(hive, subkey) as k:
+            v, _ = winreg.QueryValueEx(k, name)
+            if v and len(v) >= 1:
+                return (v[0] & 0x01) == 0
+    except OSError:
+        pass
+    return None
+
+
+def _set_approved(hive, subkey, name, enabled):
+    data = bytes([0x02 if enabled else 0x03]) + b"\x00" * 11
+    with winreg.CreateKey(hive, subkey) as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_BINARY, data)
+
+
+def _in_startup_folder(path):
+    """True se `path` está DIRETAMENTE numa pasta de arranque (evita renomear
+    ficheiros arbitrários noutros sítios)."""
+    parent = os.path.normcase(os.path.dirname(os.path.abspath(path)))
+    return any(parent == os.path.normcase(os.path.abspath(f))
+               for f in _startup_folders() if f)
 
 
 def list_startup_items():
     items = []
-    # Registo Run (HKCU + HKLM)
-    for hive, hname in [(winreg.HKEY_CURRENT_USER, "HKCU"), (winreg.HKEY_LOCAL_MACHINE, "HKLM")]:
+    seen_names = set()
+    # Registo Run (HKCU + HKLM) — estado real lido de StartupApproved\Run.
+    for hive, hname in [(winreg.HKEY_CURRENT_USER, "HKCU"),
+                        (winreg.HKEY_LOCAL_MACHINE, "HKLM")]:
         try:
             with winreg.OpenKey(hive, RUN_KEY) as k:
                 i = 0
                 while True:
                     try:
                         name, val, _ = winreg.EnumValue(k, i)
-                        items.append({"id": f"{hname}|{name}", "name": name, "command": val,
-                                      "location": f"Registo ({hname})", "enabled": True,
-                                      "needsAdmin": hname == "HKLM"})
                         i += 1
                     except OSError:
                         break
+                    state = _approved_enabled(hive, _SA_RUN, name)
+                    enabled = True if state is None else state
+                    seen_names.add(name)
+                    items.append({"id": f"{hname}|{name}", "name": name,
+                                  "command": val, "location": f"Registo ({hname})",
+                                  "enabled": enabled, "needsAdmin": hname == "HKLM"})
         except OSError:
             pass
-    # Itens desativados pelo DriverForge (registo)
+    # Legado: itens que versões antigas moveram para a chave do DriverForge.
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _DISABLED_KEY) as k:
             i = 0
             while True:
                 try:
                     name, val, _ = winreg.EnumValue(k, i)
-                    items.append({"id": f"DIS|{name}", "name": name, "command": val,
-                                  "location": "Registo (HKCU)", "enabled": False, "needsAdmin": False})
                     i += 1
                 except OSError:
                     break
+                if name in seen_names:
+                    continue
+                items.append({"id": f"DIS|{name}", "name": name, "command": val,
+                              "location": "Registo (HKCU)", "enabled": False,
+                              "needsAdmin": False})
     except OSError:
         pass
-    # Pastas de arranque
-    folders = [
-        (os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup"), "Pasta de arranque"),
-        (os.path.join(os.environ.get("PROGRAMDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup"), "Pasta de arranque (todos)"),
-    ]
-    for folder, loc in folders:
+    # Pastas de arranque — estado de .disabled (legado) ou StartupApproved\StartupFolder.
+    labels = ["Pasta de arranque", "Pasta de arranque (todos)"]
+    for folder, loc in zip(_startup_folders(), labels):
         if not os.path.isdir(folder):
             continue
         for fn in os.listdir(folder):
             low = fn.lower()
             if low.endswith(".ini"):
                 continue
-            enabled = not low.endswith(".disabled")
-            name = fn[:-9] if not enabled else fn
-            items.append({"id": f"FILE|{os.path.join(folder, fn)}", "name": name,
-                          "command": fn, "location": loc, "enabled": enabled, "needsAdmin": False})
+            legacy_off = low.endswith(".disabled")
+            base = fn[:-9] if legacy_off else fn
+            sa = _approved_enabled(winreg.HKEY_CURRENT_USER, _SA_FOLDER, base)
+            enabled = (not legacy_off) and (sa is not False)
+            items.append({"id": f"FILE|{os.path.join(folder, fn)}", "name": base,
+                          "command": fn, "location": loc, "enabled": enabled,
+                          "needsAdmin": False})
     return {"ok": True, "items": items}
 
 
@@ -169,39 +220,63 @@ def set_startup_item(item_id, enabled):
     except ValueError:
         return {"ok": False, "error": "Item inválido"}
 
-    if kind in ("HKCU", "DIS"):
+    if kind == "HKCU":
         name = rest
-        if not enabled and kind == "HKCU":
-            # move de Run → DisabledStartup
-            val = _read_run(winreg.HKEY_CURRENT_USER, name)
-            if val is None:
-                return {"ok": False, "error": "Não encontrado"}
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _DISABLED_KEY) as dk:
-                winreg.SetValueEx(dk, name, 0, winreg.REG_SZ, val)
-            _delete_run(winreg.HKEY_CURRENT_USER, name)
-            return {"ok": True}
-        if enabled and kind == "DIS":
+        # Migra um eventual item legado de volta para Run.
+        if _read_run(winreg.HKEY_CURRENT_USER, name) is None:
             val = _read_run_disabled(name)
             if val is None:
                 return {"ok": False, "error": "Não encontrado"}
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as rk:
                 winreg.SetValueEx(rk, name, 0, winreg.REG_SZ, val)
             _delete_run_disabled(name)
-            return {"ok": True}
-        return {"ok": False, "error": "Operação não suportada para este item."}
+        try:
+            _set_approved(winreg.HKEY_CURRENT_USER, _SA_RUN, name, enabled)
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "enabled": bool(enabled)}
+
+    if kind == "DIS":
+        # Item legado guardado só na chave do DriverForge: restaura para Run.
+        name = rest
+        val = _read_run_disabled(name)
+        if val is None:
+            return {"ok": False, "error": "Não encontrado"}
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as rk:
+            winreg.SetValueEx(rk, name, 0, winreg.REG_SZ, val)
+        _delete_run_disabled(name)
+        try:
+            _set_approved(winreg.HKEY_CURRENT_USER, _SA_RUN, name, enabled)
+        except OSError:
+            pass
+        return {"ok": True, "enabled": bool(enabled)}
 
     if kind == "HKLM":
-        return {"ok": False, "needsAdmin": True,
-                "error": "Itens HKLM exigem administrador (ainda não suportado nesta versão)."}
+        if not core.is_admin():
+            return {"ok": False, "needsAdmin": True,
+                    "error": "Itens do sistema (HKLM) exigem administrador."}
+        name = rest
+        try:
+            _set_approved(winreg.HKEY_LOCAL_MACHINE, _SA_RUN, name, enabled)
+        except OSError as e:
+            return {"ok": False, "error": "Sem permissão para alterar: " + str(e)}
+        return {"ok": True, "enabled": bool(enabled)}
 
     if kind == "FILE":
         path = rest
+        if not _in_startup_folder(path):
+            return {"ok": False, "error": "O ficheiro não está numa pasta de arranque."}
+        base = os.path.basename(path)
+        if base.lower().endswith(".disabled"):
+            base = base[:-9]
         try:
-            if not enabled and not path.lower().endswith(".disabled"):
-                os.rename(path, path + ".disabled")
-            elif enabled and path.lower().endswith(".disabled"):
-                os.rename(path, path[:-9])
-            return {"ok": True}
+            # Desfaz o esquema antigo (.disabled) ao reativar.
+            if enabled and path.lower().endswith(".disabled"):
+                dest = path[:-9]
+                if not os.path.exists(dest):
+                    os.rename(path, dest)
+            _set_approved(winreg.HKEY_CURRENT_USER, _SA_FOLDER, base, enabled)
+            return {"ok": True, "enabled": bool(enabled)}
         except OSError as e:
             return {"ok": False, "error": str(e)}
     return {"ok": False, "error": "Tipo desconhecido"}

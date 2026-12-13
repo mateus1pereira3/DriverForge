@@ -1,3 +1,4 @@
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 # Informação do sistema (OS, CPU, GPU, RAM, modelo).
 $ErrorActionPreference = 'SilentlyContinue'
 try {
