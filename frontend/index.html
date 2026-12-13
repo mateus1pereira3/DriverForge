@@ -17,7 +17,7 @@
       </div>
       <div>
         <div class="name"><b>Driver</b><span>Forge</span></div>
-        <div class="ver">v1.1.2 · <span id="planBadge" class="plan-badge">BASIC</span></div>
+        <div class="ver">v1.1.3 · <span id="planBadge" class="plan-badge">BASIC</span></div>
       </div>
     </div>
 
@@ -48,6 +48,11 @@
       <button data-view="repairs" data-pro="1">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>
         <span class="lbl">Reparações</span>
+        <span class="pro-tag">PRO</span>
+      </button>
+      <button data-view="gamer" data-pro="1">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="4"/><path d="M7 11v2M6 12h2"/><circle cx="16" cy="11.5" r="1"/><circle cx="18.5" cy="13.5" r="1"/></svg>
+        <span class="lbl">Modo Gamer</span>
         <span class="pro-tag">PRO</span>
       </button>
       <button data-view="system">
@@ -155,8 +160,19 @@
       </div>
 
       <div class="section-h pro-only" style="margin-top:28px">
-        <h2>Banco de drivers open source</h2>
-        <span class="hint">Snappy Driver Installer Origin · GPL</span>
+        <h2>Drivers dos fabricantes</h2>
+        <span class="hint">Catálogo Microsoft · WHQL assinados · HTTPS, sem torrent</span>
+        <span class="pro-tag">PRO</span>
+        <span class="spacer"></span>
+        <button class="btn btn-primary btn-sm" id="btnVendorScan">Procurar drivers</button>
+      </div>
+      <div class="panel pro-only" id="vendorPanel">
+        <div class="empty"><div class="big">🏭</div><h3>Procure os drivers do seu hardware</h3><p>Encontra o driver assinado mais recente para a gráfica, som e rede, direto do Catálogo Microsoft. Funciona em qualquer rede — não depende de BitTorrent.</p></div>
+      </div>
+
+      <div class="section-h pro-only" style="margin-top:28px">
+        <h2>Banco open source (alternativa)</h2>
+        <span class="hint">SDIO · GPL · requer BitTorrent</span>
         <span class="pro-tag">PRO</span>
       </div>
       <div class="panel pro-only">
@@ -166,10 +182,10 @@
           </div>
           <div class="src-main">
             <div class="src-name">Banco de drivers open source <span class="src-ver" id="sdioVer">a verificar…</span></div>
-            <div class="src-desc">Usado dentro do DriverForge — não abre nenhum programa à parte. Quando o Windows Update não tem o driver, procura no banco open source, transfere só o que este PC precisa e instala, criando um <b>ponto de restauro</b> antes. <b>Os packs são da comunidade (sem verificação WHQL)</b>.</div>
+            <div class="src-desc">Transfere os packs por <b>BitTorrent</b>. Se a sua rede ou operador bloquear torrents, isto não vai funcionar — use antes os <b>Drivers dos fabricantes</b> acima. Packs da comunidade (sem verificação WHQL).</div>
           </div>
           <div class="src-actions">
-            <button class="btn btn-primary btn-sm" id="btnSdioUpdate">Atualizar pelo banco</button>
+            <button class="btn btn-ghost btn-sm" id="btnSdioUpdate">Tentar pelo banco</button>
           </div>
         </div>
         <div class="scanbar hidden" id="sdioBar"><div class="spinner"></div><span id="sdioBarMsg">A trabalhar…</span></div>
@@ -277,6 +293,37 @@
       <div class="section-h" style="margin-top:28px"><h2>Reverter driver</h2><span class="hint">Cópia de segurança e restauro</span><span class="spacer"></span><button class="btn btn-primary btn-sm" id="btnBackupNow">Criar cópia agora</button></div>
       <div class="panel" id="backupList" style="padding:18px"><p class="muted">A procurar cópias de segurança…</p></div>
       <p class="muted" style="margin:8px 2px 0">Dica: crie uma cópia <b>antes</b> de atualizar drivers. Se um driver novo causar problemas, reverte para a cópia com um clique.</p>
+    </section>
+
+    <!-- ---------- Modo Gamer ---------- -->
+    <section class="view" id="view-gamer">
+      <div class="section-h">
+        <h2>Modo Gamer</h2>
+        <span class="hint">Otimizações para jogar — todas reversíveis</span>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" id="btnGmRevert">Repor tudo</button>
+        <button class="btn btn-primary btn-sm" id="btnGmApply">Ativar tudo</button>
+      </div>
+      <div class="panel" style="padding:18px;margin-bottom:18px"><div class="sensors-grid" id="gmGpu"><p class="muted">A ler a GPU…</p></div></div>
+
+      <div class="gm-grid" id="gmToggles"></div>
+
+      <div class="section-h" style="margin-top:28px"><h2>Ações rápidas</h2></div>
+      <div class="cards">
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><path d="M19 3l-6 6M14 4l6 6M12 10l-7 7a2.8 2.8 0 0 0 4 4l7-7"/></svg></div>
+          <h3>Limpar temporários</h3>
+          <p>Apaga ficheiros temporários e caches antes de jogar, para libertar disco.</p>
+          <button class="btn btn-primary" id="btnGmClean">Limpar agora</button>
+        </div>
+        <div class="card">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="var(--sig-1)" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></div>
+          <h3>Libertar memória</h3>
+          <p>Reduz a memória usada por processos em segundo plano para dar mais RAM ao jogo.</p>
+          <button class="btn btn-primary" id="btnGmFree">Libertar RAM</button>
+        </div>
+      </div>
+      <div class="src-msg" id="gmMsg"></div>
     </section>
 
     <!-- ---------- Sistema ---------- -->

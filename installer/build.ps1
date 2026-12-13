@@ -24,6 +24,7 @@ python -m PyInstaller --noconfirm --clean --onefile --name DriverForge-Setup --c
     --distpath "$root/dist" --workpath "$root/build/work" --specpath "$root/build" `
     --add-binary "$root/dist/DriverForge.exe;payload" `
     --add-data "$root/VERSION;." `
+    --add-data "$root/installer/redist;redist" `
     "$root/installer/setup_stub.py"
 
 Write-Host "`nConcluido. Artefactos em: $root\dist" -ForegroundColor Green

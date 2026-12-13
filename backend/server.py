@@ -16,6 +16,8 @@ from engine import startup  # noqa: E402
 from engine import opensource  # noqa: E402
 from engine import catalog  # noqa: E402
 from engine import repair  # noqa: E402
+from engine import vendor  # noqa: E402
+from engine import gamemode  # noqa: E402
 from engine import license as licensing  # noqa: E402
 
 FRONTEND = paths.frontend_dir()
@@ -49,6 +51,14 @@ JOB_RUNNERS = {
     "driver-list-backups": lambda payload: repair.list_backups(payload),
     "driver-backup": lambda payload: repair.backup_drivers(payload),
     "driver-restore": lambda payload: repair.restore_backup(payload),
+    "vendor-scan": lambda payload: vendor.scan(payload),
+    "gamemode-status": lambda payload: gamemode.status(payload),
+    "gamemode-set": lambda payload: gamemode.set_feature(payload),
+    "gamemode-apply": lambda payload: gamemode.apply_all(payload),
+    "gamemode-revert": lambda payload: gamemode.revert_all(payload),
+    "gamemode-freemem": lambda payload: gamemode.free_memory(payload),
+    "gamemode-clean": lambda payload: gamemode.clean_temp(payload),
+    "gamemode-gpu": lambda payload: gamemode.gpu_live(payload),
 }
 
 # Jobs exclusivos do plano Pro/VIP (Basic = só atualizar pela Microsoft).
@@ -56,7 +66,9 @@ PRO_JOBS = {"cleaner-scan", "cleaner-clean", "optimize", "backup",
             "restore-point", "opensource-update",
             "repair-scan", "repair-system", "repair-sound",
             "repair-graphics", "repair-network", "repair-enable-dumps",
-            "sensors", "driver-list-backups", "driver-backup", "driver-restore"}
+            "sensors", "driver-list-backups", "driver-backup", "driver-restore",
+            "vendor-scan", "gamemode-status", "gamemode-set", "gamemode-apply",
+            "gamemode-revert", "gamemode-freemem", "gamemode-clean", "gamemode-gpu"}
 # Rotas exclusivas do Pro (gestão de arranque de OUTROS programas).
 PRO_ROUTES = {"/api/startup-items", "/api/startup/item"}
 
@@ -88,6 +100,14 @@ JOB_LABELS = {
     "driver-list-backups": "A procurar cópias de segurança…",
     "driver-backup": "A copiar os drivers (pode demorar)…",
     "driver-restore": "A restaurar os drivers da cópia…",
+    "vendor-scan": "A procurar drivers dos fabricantes…",
+    "gamemode-status": "A ler o estado do Modo Gamer…",
+    "gamemode-set": "A aplicar a definição…",
+    "gamemode-apply": "A ativar o Modo Gamer…",
+    "gamemode-revert": "A repor as definições…",
+    "gamemode-freemem": "A libertar memória…",
+    "gamemode-clean": "A limpar temporários…",
+    "gamemode-gpu": "A ler a GPU…",
 }
 
 

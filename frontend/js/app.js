@@ -67,6 +67,7 @@ function switchView(name) {
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "updates" && S.pro && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
   if (name === "repairs" && S.pro && !S.diagLoaded) { runDiag(); loadSensors(); loadBackups(); }
+  if (name === "gamer" && S.pro && !S.gmLoaded) { S.gmLoaded = true; gmLoad(); }
 }
 
 // ---------------------------------------------------------- fonte open source (SDIO)
@@ -773,6 +774,101 @@ async function restoreBackup(path, btn) {
   finally { btn.disabled = false; btn.textContent = prev; }
 }
 
+// ---------------------------------------------------------- drivers dos fabricantes
+async function vendorScan() {
+  const btn = $("btnVendorScan"); const prev = btn.textContent; btn.disabled = true; btn.textContent = "A procurar…";
+  $("vendorPanel").innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto 14px"></div><h3>A procurar drivers do seu hardware…</h3></div>';
+  try {
+    const r = await API.runJob("vendor-scan");
+    const items = (r && r.items) || [];
+    if (!items.length) { $("vendorPanel").innerHTML = '<div class="empty"><p>Não foram encontrados dispositivos de gráfica, som ou rede.</p></div>'; return; }
+    $("vendorPanel").innerHTML = items.map((it, i) => {
+      const m = it.match;
+      const right = m
+        ? `<div class="src-actions"><button class="btn btn-primary btn-sm" data-vi="${i}">Instalar</button></div>`
+        : '<div class="src-actions"><span class="muted">sem atualização</span></div>';
+      const desc = m
+        ? esc(m.title) + (m.version ? ` · v${esc(m.version)}` : "") + (m.updated ? ` · ${esc(m.updated)}` : "")
+        : "Já no driver do Windows ou sem driver dedicado no catálogo.";
+      return `<div class="src"><div class="src-ic"><span class="vcat">${esc(it.categoryLabel)}</span></div>
+        <div class="src-main"><div class="src-name">${esc(it.device)}</div><div class="src-desc">${desc}</div></div>${right}</div>`;
+    }).join("");
+    $("vendorPanel").querySelectorAll("[data-vi]").forEach((b) => { b.onclick = () => vendorInstall(items[+b.getAttribute("data-vi")], b); });
+  } catch (e) { $("vendorPanel").innerHTML = `<div class="empty"><p>${esc(e.message || "Erro.")}</p></div>`; }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+async function vendorInstall(it, btn) {
+  if (!it || !it.match) return;
+  const ok = await confirmModal("Instalar driver", `Instalar «${it.match.title}» para ${it.device}?`, "Instalar");
+  if (!ok) return;
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = "A instalar…";
+  try {
+    const r = await API.runJob("catalog-install", { id: it.match.id, title: it.match.title });
+    if (r && r.ok) { toast("Driver instalado", it.device, "ok"); btn.textContent = "Instalado ✓"; }
+    else { toast("Não foi possível", (r && r.error) || "", "bad"); btn.disabled = false; btn.textContent = prev; }
+  } catch (e) { toast("Erro", e.message || "", "bad"); btn.disabled = false; btn.textContent = prev; }
+}
+
+// ---------------------------------------------------------- modo gamer
+const GM = [
+  { key: "power", label: "Plano de energia máximo", desc: "Desempenho máximo em vez de equilibrado." },
+  { key: "gamemode", label: "Modo de Jogo do Windows", desc: "Prioriza o jogo e evita interrupções." },
+  { key: "gamedvr", label: "Desligar gravação em 2.º plano", desc: "Menos overhead da Game Bar." },
+  { key: "visualfx", label: "Efeitos visuais para desempenho", desc: "Reduz animações do Windows." },
+  { key: "notifications", label: "Silenciar notificações", desc: "Sem toasts a interromper o jogo." },
+  { key: "nosleep", label: "Não suspender durante o jogo", desc: "Ecrã e PC não adormecem." },
+  { key: "network", label: "Otimizar rede (menos lag)", desc: "Desativa o Nagle nas ligações." },
+  { key: "pauseupdate", label: "Pausar Windows Update", desc: "Sem downloads a competir pela rede." },
+];
+async function gmLoad() {
+  gmGpu();
+  try { renderGm(await API.runJob("gamemode-status")); }
+  catch (e) { $("gmToggles").innerHTML = `<p class="muted">${esc(e.message || "Erro.")}</p>`; }
+}
+function renderGm(r) {
+  const st = (r && r.state) || {}, admin = r && r.isAdmin, adminKeys = (r && r.adminKeys) || [];
+  $("gmToggles").innerHTML = GM.map((g) => {
+    const on = !!st[g.key], needsAdmin = adminKeys.includes(g.key) && !admin;
+    return `<div class="gm-item${needsAdmin ? " locked" : ""}">
+      <div class="gm-txt"><div class="gm-l">${esc(g.label)}${adminKeys.includes(g.key) ? ' <span class="gm-adm">admin</span>' : ""}</div><div class="gm-d">${esc(g.desc)}</div></div>
+      <span class="switch"><input type="checkbox" data-gm="${g.key}"${on ? " checked" : ""}${needsAdmin ? " disabled" : ""}><span class="slider"></span></span>
+    </div>`;
+  }).join("");
+  $("gmToggles").querySelectorAll("[data-gm]").forEach((c) => { c.onchange = () => gmToggle(c.getAttribute("data-gm"), c.checked); });
+}
+async function gmToggle(key, on) {
+  try {
+    const r = await API.runJob("gamemode-set", { key, on });
+    if (!r || !r.ok) { toast("Não foi possível", (r && r.error) || "", r && r.needsAdmin ? "warn" : "bad"); gmLoad(); return; }
+    renderGm(r);
+  } catch (e) { toast("Erro", e.message || "", "bad"); gmLoad(); }
+}
+async function gmBulk(job, btn, busy) {
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = busy;
+  try { const r = await API.runJob(job); if (r) { renderGm(r); if (r.message) toast("Modo Gamer", r.message, "ok"); } }
+  catch (e) { toast("Erro", e.message || "", "bad"); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+async function gmAction(job, btn) {
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = "A trabalhar…"; $("gmMsg").textContent = "";
+  try {
+    const r = await API.runJob(job);
+    $("gmMsg").textContent = (r && (r.message || r.error)) || "";
+    if (r && r.ok) toast("Modo Gamer", r.message || "Concluído.", "ok");
+  } catch (e) { toast("Erro", e.message || "", "bad"); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+async function gmGpu() {
+  try {
+    const r = await API.runJob("gamemode-gpu");
+    const g = r && r.gpu;
+    const gauge = (label, val, unit, warn) => `<div class="sensor${val != null && warn && val >= warn ? " hot" : ""}"><div class="sv">${val == null ? "n/d" : esc(String(val)) + unit}</div><div class="sl">${esc(label)}</div></div>`;
+    $("gmGpu").innerHTML = g
+      ? gauge("GPU " + g.name.replace(/NVIDIA GeForce /i, ""), g.temp, "°C", 80) + gauge("Carga", g.load, "%", null) + gauge("VRAM", Math.round(g.memUsed / g.memTotal * 100), "%", null) + gauge("RAM", r.ramPct, "%", 90)
+      : '<p class="muted">Sem leitura de GPU.</p>';
+  } catch (e) { $("gmGpu").innerHTML = ""; }
+}
+
 // ---------------------------------------------------------------- wire
 async function init() {
   $("nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) switchView(b.dataset.view); });
@@ -805,6 +901,11 @@ async function init() {
     "Vai repor a rede (Winsock/IP), limpar o DNS e renovar o IP. A ligação cai por momentos e convém reiniciar depois. Continuar?");
   $("btnSensors").onclick = loadSensors;
   $("btnBackupNow").onclick = backupDrivers;
+  $("btnVendorScan").onclick = vendorScan;
+  $("btnGmApply").onclick = () => gmBulk("gamemode-apply", $("btnGmApply"), "A ativar…");
+  $("btnGmRevert").onclick = () => gmBulk("gamemode-revert", $("btnGmRevert"), "A repor…");
+  $("btnGmClean").onclick = () => gmAction("gamemode-clean", $("btnGmClean"));
+  $("btnGmFree").onclick = () => gmAction("gamemode-freemem", $("btnGmFree"));
   $("swStartup").addEventListener("change", setAutostart);
   $("swAdminStartup").addEventListener("change", setAutostart);
   $("swAlwaysAdmin").addEventListener("change", setAlwaysAdmin);

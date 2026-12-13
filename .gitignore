@@ -25,3 +25,6 @@ desktop.ini
 
 # Cache do hook de design
 .impeccable/hook.cache.json
+
+# instaladores de dependencias (grandes, oficiais MS) - nao versionar
+installer/redist/
