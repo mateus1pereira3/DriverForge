@@ -12,13 +12,23 @@ import winreg
 
 APP = "DriverForge"
 PUBLISHER = "Mateus.G.P"
-VERSION = "1.0.0"
 NO_WINDOW = 0x08000000
 
 
 def res(rel):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, rel)
+
+
+def _version():
+    try:
+        with open(res("VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or "1.0.0"
+    except Exception:  # noqa: BLE001
+        return "1.0.0"
+
+
+VERSION = _version()
 
 
 def make_shortcut(lnk, target, args="", workdir="", admin=False):

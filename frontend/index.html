@@ -17,7 +17,7 @@
       </div>
       <div>
         <div class="name"><b>Driver</b><span>Forge</span></div>
-        <div class="ver">v1.1.1 · <span id="planBadge" class="plan-badge">BASIC</span></div>
+        <div class="ver">v1.1.2 · <span id="planBadge" class="plan-badge">BASIC</span></div>
       </div>
     </div>
 
@@ -269,6 +269,14 @@
         </div>
       </div>
       <div class="src-msg" id="repairMsg"></div>
+
+      <div class="section-h" style="margin-top:28px"><h2>Temperaturas</h2><span class="hint">Crashes frequentes são muitas vezes calor</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" id="btnSensors">Atualizar</button></div>
+      <div class="panel" style="padding:18px"><div class="sensors-grid" id="sensorsBox"><p class="muted">Clique em “Atualizar” para ler os sensores.</p></div></div>
+      <p class="muted" id="sensorsNote" style="display:none;margin:8px 2px 0">A temperatura do CPU não é exposta por este PC via Windows (comum em desktops). A da GPU é lida diretamente.</p>
+
+      <div class="section-h" style="margin-top:28px"><h2>Reverter driver</h2><span class="hint">Cópia de segurança e restauro</span><span class="spacer"></span><button class="btn btn-primary btn-sm" id="btnBackupNow">Criar cópia agora</button></div>
+      <div class="panel" id="backupList" style="padding:18px"><p class="muted">A procurar cópias de segurança…</p></div>
+      <p class="muted" style="margin:8px 2px 0">Dica: crie uma cópia <b>antes</b> de atualizar drivers. Se um driver novo causar problemas, reverte para a cópia com um clique.</p>
     </section>
 
     <!-- ---------- Sistema ---------- -->

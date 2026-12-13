@@ -3,6 +3,9 @@ problemas comuns de som, gráfica e rede.
 
 Cada correção precisa de administrador. Nada é feito sem o utilizador pedir.
 """
+import datetime
+import glob
+import os
 import subprocess
 
 from . import core, psbridge
@@ -100,6 +103,69 @@ def fix_graphics(_payload=None):
     return {"ok": rc == 0,
             "message": "Placa gráfica reiniciada (o ecrã pode ter piscado).",
             "detail": o[-400:] if rc != 0 else "Adaptador(es) gráfico(s) reiniciado(s)."}
+
+
+def enable_dumps(_payload=None):
+    """Ativa o registo de minidumps para os próximos ecrãs azuis poderem ser
+    analisados."""
+    if not core.is_admin():
+        return _need_admin()
+    _run(["reg", "add", r"HKLM\SYSTEM\CurrentControlSet\Control\CrashControl",
+          "/v", "CrashDumpEnabled", "/t", "REG_DWORD", "/d", "7", "/f"], timeout=30)
+    _run(["reg", "add", r"HKLM\SYSTEM\CurrentControlSet\Control\CrashControl",
+          "/v", "MinidumpDir", "/t", "REG_EXPAND_SZ", "/d", r"%SystemRoot%\Minidump",
+          "/f"], timeout=30)
+    return {"ok": True,
+            "message": "Registo de ecrãs azuis ativado. Os próximos BSODs guardam "
+                       "um minidump que o DriverForge poderá analisar."}
+
+
+def sensors(_payload=None):
+    """Temperaturas e carga (GPU NVIDIA via nvidia-smi; CPU/RAM via WMI)."""
+    return psbridge.run_ps("sensors.ps1", timeout=40)
+
+
+_BK_GLOB = os.path.join(os.environ.get("USERPROFILE", ""), "DriverForge_Backup_*")
+
+
+def list_backups(_payload=None):
+    """Lista as cópias de segurança de drivers já feitas."""
+    out = []
+    for d in sorted(glob.glob(_BK_GLOB), reverse=True):
+        if not os.path.isdir(d):
+            continue
+        try:
+            n = sum(1 for _r, _ds, fs in os.walk(d) for f in fs if f.lower().endswith(".inf"))
+        except Exception:  # noqa: BLE001
+            n = 0
+        try:
+            ts = os.path.getmtime(d)
+            date = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+        except Exception:  # noqa: BLE001
+            date = ""
+        out.append({"path": d, "name": os.path.basename(d), "date": date, "count": n})
+    return {"ok": True, "backups": out}
+
+
+def backup_drivers(_payload=None):
+    """Exporta todos os drivers de terceiros para uma cópia de segurança nova."""
+    if not core.is_admin():
+        return _need_admin()
+    return psbridge.run_ps("backup_drivers.ps1", timeout=1800)
+
+
+def restore_backup(payload=None):
+    """Reinstala os drivers de uma cópia de segurança (reverter)."""
+    if not core.is_admin():
+        return _need_admin()
+    src = (payload or {}).get("path", "")
+    if not src:
+        return {"ok": False, "error": "Escolha uma cópia de segurança para restaurar."}
+    base = os.path.abspath(os.environ.get("USERPROFILE", ""))
+    full = os.path.abspath(src)
+    if not full.startswith(base) or "DriverForge_Backup_" not in os.path.basename(full):
+        return {"ok": False, "error": "Pasta de cópia de segurança inválida."}
+    return psbridge.run_ps("restore_drivers.ps1", args=["-Source", full], timeout=1800)
 
 
 def fix_network(_payload=None):

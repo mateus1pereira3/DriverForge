@@ -13,25 +13,35 @@ if ($md.Count -gt 0) {
 $minidumps = [pscustomobject]@{ count = $md.Count; latest = $latest; dir = $mdDir }
 
 # Eventos de BugCheck (ecrã azul) no registo do Sistema.
+function New-Bug($e) {
+  $full = $e.Message
+  $m = ($full -replace '\s+', ' ').Trim()
+  if ($m.Length -gt 180) { $m = $m.Substring(0, 180) }
+  $code = $null
+  if ($full -match '0x[0-9A-Fa-f]{8}') { $code = $matches[0].ToUpper() }
+  return [pscustomobject]@{
+    time   = $e.TimeCreated.ToString('yyyy-MM-dd HH:mm')
+    code   = $code
+    detail = $m
+  }
+}
 $bugs = @()
 try {
   $ev = Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting' } -MaxEvents 8 -ErrorAction Stop
-  foreach ($e in $ev) {
-    $m = ($e.Message -replace '\s+', ' ').Trim()
-    if ($m.Length -gt 180) { $m = $m.Substring(0, 180) }
-    $bugs += [pscustomobject]@{ time = $e.TimeCreated.ToString('yyyy-MM-dd HH:mm'); detail = $m }
-  }
+  foreach ($e in $ev) { $bugs += (New-Bug $e) }
 } catch {}
 if ($bugs.Count -eq 0) {
   try {
     $ev = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'BugCheck' } -MaxEvents 8 -ErrorAction Stop
-    foreach ($e in $ev) {
-      $m = ($e.Message -replace '\s+', ' ').Trim()
-      if ($m.Length -gt 180) { $m = $m.Substring(0, 180) }
-      $bugs += [pscustomobject]@{ time = $e.TimeCreated.ToString('yyyy-MM-dd HH:mm'); detail = $m }
-    }
+    foreach ($e in $ev) { $bugs += (New-Bug $e) }
   } catch {}
 }
+# O registo de ecrãs azuis está ativo?
+$dumpOn = $false
+try {
+  $cc = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' -ErrorAction Stop
+  $dumpOn = ([int]$cc.CrashDumpEnabled) -ne 0
+} catch {}
 
 # Encerramentos inesperados (Kernel-Power 41) — sinal de crash/corte de energia.
 $kp = 0
@@ -63,5 +73,6 @@ $cats = [pscustomobject]@{
   minidumps           = $minidumps
   bugchecks           = $bugs
   unexpectedShutdowns = $kp
+  dumpEnabled         = $dumpOn
   categories          = $cats
 } | ConvertTo-Json -Depth 6 -Compress

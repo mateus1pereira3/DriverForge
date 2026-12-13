@@ -44,13 +44,19 @@ JOB_RUNNERS = {
     "repair-sound": lambda payload: repair.fix_sound(payload),
     "repair-graphics": lambda payload: repair.fix_graphics(payload),
     "repair-network": lambda payload: repair.fix_network(payload),
+    "repair-enable-dumps": lambda payload: repair.enable_dumps(payload),
+    "sensors": lambda payload: repair.sensors(payload),
+    "driver-list-backups": lambda payload: repair.list_backups(payload),
+    "driver-backup": lambda payload: repair.backup_drivers(payload),
+    "driver-restore": lambda payload: repair.restore_backup(payload),
 }
 
 # Jobs exclusivos do plano Pro/VIP (Basic = só atualizar pela Microsoft).
 PRO_JOBS = {"cleaner-scan", "cleaner-clean", "optimize", "backup",
             "restore-point", "opensource-update",
             "repair-scan", "repair-system", "repair-sound",
-            "repair-graphics", "repair-network"}
+            "repair-graphics", "repair-network", "repair-enable-dumps",
+            "sensors", "driver-list-backups", "driver-backup", "driver-restore"}
 # Rotas exclusivas do Pro (gestão de arranque de OUTROS programas).
 PRO_ROUTES = {"/api/startup-items", "/api/startup/item"}
 
@@ -77,6 +83,11 @@ JOB_LABELS = {
     "repair-sound": "A reparar o som…",
     "repair-graphics": "A reparar a gráfica…",
     "repair-network": "A reparar a rede…",
+    "repair-enable-dumps": "A ativar o registo de ecrãs azuis…",
+    "sensors": "A ler sensores…",
+    "driver-list-backups": "A procurar cópias de segurança…",
+    "driver-backup": "A copiar os drivers (pode demorar)…",
+    "driver-restore": "A restaurar os drivers da cópia…",
 }
 
 

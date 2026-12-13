@@ -66,7 +66,7 @@ function switchView(name) {
   $("view-" + name).classList.add("active");
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "updates" && S.pro && !S.sdioLoaded) { S.sdioLoaded = true; loadSdio(); }
-  if (name === "repairs" && S.pro && !S.diagLoaded) { runDiag(); }
+  if (name === "repairs" && S.pro && !S.diagLoaded) { runDiag(); loadSensors(); loadBackups(); }
 }
 
 // ---------------------------------------------------------- fonte open source (SDIO)
@@ -623,6 +623,29 @@ async function catalogInstall(i, btn) {
 }
 
 // ---------------------------------------------------------- reparações
+const BSOD = {
+  "0x0000000A": ["IRQL_NOT_LESS_OR_EQUAL", "Um driver acedeu a memória inválida", "Atualize ou reponha drivers (rede, chipset)."],
+  "0x0000001E": ["KMODE_EXCEPTION_NOT_HANDLED", "Driver ou núcleo do Windows", "Atualize drivers; verifique ficheiros do sistema."],
+  "0x0000003B": ["SYSTEM_SERVICE_EXCEPTION", "Driver ou serviço do sistema (gráfica é comum)", "Atualize o driver da gráfica e do chipset; corra SFC/DISM."],
+  "0x0000004E": ["PFN_LIST_CORRUPT", "Memória RAM corrompida", "Teste a RAM (mdsched.exe)."],
+  "0x00000050": ["PAGE_FAULT_IN_NONPAGED_AREA", "Memória RAM ou um driver", "Teste a RAM; atualize drivers."],
+  "0x0000007B": ["INACCESSIBLE_BOOT_DEVICE", "Driver de armazenamento / arranque", "Verifique o driver de armazenamento e o disco."],
+  "0x0000007E": ["SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "Um driver lançou uma exceção (gráfica é comum)", "Atualize ou reponha o driver da gráfica."],
+  "0x0000009F": ["DRIVER_POWER_STATE_FAILURE", "Um driver não respondeu ao suspender/retomar", "Atualize drivers de gráfica, USB e rede."],
+  "0x000000C2": ["BAD_POOL_CALLER", "Driver a gerir mal a memória", "Atualize drivers."],
+  "0x000000D1": ["DRIVER_IRQL_NOT_LESS_OR_EQUAL", "Driver (frequentemente de rede)", "Atualize o driver de rede / Wi-Fi."],
+  "0x000000EF": ["CRITICAL_PROCESS_DIED", "Um processo crítico do Windows terminou", "Corra SFC/DISM; verifique drivers e disco."],
+  "0x00000116": ["VIDEO_TDR_ERROR", "A placa gráfica deixou de responder", "Atualize o driver da gráfica; verifique as temperaturas."],
+  "0x00000117": ["VIDEO_TDR_TIMEOUT_DETECTED", "A gráfica bloqueou", "Atualize o driver da gráfica."],
+  "0x00000119": ["VIDEO_SCHEDULER_INTERNAL_ERROR", "Erro no escalonador da gráfica", "Atualize ou reponha o driver da gráfica."],
+  "0x00000124": ["WHEA_UNCORRECTABLE_ERROR", "HARDWARE — CPU, RAM, alimentação ou overclock", "Verifique temperaturas e RAM; retire qualquer overclock."],
+  "0x00000133": ["DPC_WATCHDOG_VIOLATION", "Driver ou firmware do SSD", "Atualize drivers e o firmware do SSD."],
+};
+function bsodCause(code) {
+  if (!code) return null;
+  const k = code.toUpperCase().replace(/^0X/, "0x");
+  return BSOD[k] || [k, "Causa não catalogada", "Atualize os drivers e verifique os ficheiros do sistema (SFC)."];
+}
 async function runDiag() {
   $("btnDiag").disabled = true;
   $("diagPanel").innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto 14px"></div><h3>A vasculhar o sistema…</h3></div>';
@@ -647,15 +670,28 @@ function renderDiag(r) {
       <div class="diag-stat ${kp > 0 ? "warn" : "ok"}"><div class="n">${kp}</div><div class="l">encerramentos inesperados</div></div>
       <div class="diag-stat"><div class="n">${md.count || 0}</div><div class="l">minidumps${md.latest ? ` · último ${esc(md.latest)}` : ""}</div></div>
     </div>
-    ${bugs.length
-      ? `<div class="diag-list"><h4>Últimos ecrãs azuis</h4>${bugs.slice(0, 6).map((b) => `<div class="diag-row"><b>${esc(b.time)}</b><span>${esc(b.detail)}</span></div>`).join("")}</div>`
-      : '<p class="muted" style="padding:10px 2px">Sem ecrãs azuis recentes no registo. ✓</p>'}
+    ${bugs.length ? (() => {
+      const counts = {};
+      bugs.forEach((b) => { if (b.code) counts[b.code] = (counts[b.code] || 0) + 1; });
+      const top = Object.keys(counts).sort((a, z) => counts[z] - counts[a])[0];
+      const tc = bsodCause(top);
+      const culprit = tc ? `<div class="diag-culprit"><div class="t">Causa mais provável</div><div class="c">${esc(tc[1])}</div><div class="code">${esc(top)} · ${esc(tc[0])}</div><div class="fix">→ ${esc(tc[2])}</div></div>` : "";
+      const rows = bugs.slice(0, 6).map((b) => {
+        const c = bsodCause(b.code);
+        return `<div class="diag-row"><b>${esc(b.time)}</b><span>${b.code ? `<code>${esc(b.code)}</code> ` : ""}${c ? esc(c[0]) : esc(b.detail)}</span></div>`;
+      }).join("");
+      return culprit + `<div class="diag-list"><h4>Ecrãs azuis recentes</h4>${rows}</div>`;
+    })() : '<p class="muted" style="padding:10px 2px">Sem ecrãs azuis recentes no registo. ✓</p>'}
+    ${(bugs.length && !r.dumpEnabled) ? '<p class="diag-tip">O registo detalhado de ecrãs azuis está desligado. <button class="btn btn-ghost btn-sm" id="btnEnableDumps">Ativar registo</button> para que o próximo BSOD guarde um minidump analisável.</p>' : ""}
+    ${(bugs.length && r.dumpEnabled && (md.count || 0) === 0) ? '<p class="muted" style="padding:4px 2px 10px">Registo de BSOD ativo, mas ainda não há minidumps (podem ter sido limpos). O próximo ecrã azul deixará um ficheiro para análise detalhada.</p>' : ""}
     <div class="diag-devs">
       <div class="dev-cat ${devBad(cats.sound) ? "bad" : ""}"><h4>Som</h4>${devList(cats.sound)}</div>
       <div class="dev-cat ${devBad(cats.display) ? "bad" : ""}"><h4>Gráfica</h4>${devList(cats.display)}</div>
       <div class="dev-cat ${devBad(cats.network) ? "bad" : ""}"><h4>Rede</h4>${devList(cats.network)}</div>
     </div>
     ${bsodBad ? '<p class="diag-tip">Com ecrãs azuis recentes, comece por <b>Verificar ficheiros do sistema</b> e atualize os drivers (separador Atualizações). Drivers de gráfica desatualizados são a causa mais comum.</p>' : ""}`;
+  const be = $("btnEnableDumps");
+  if (be) be.onclick = () => fixRepair("repair-enable-dumps", be);
 }
 async function fixRepair(kind, btn, confirmMsg) {
   if (confirmMsg) { const ok = await confirmModal("Reparar", confirmMsg, "Reparar"); if (!ok) return; }
@@ -677,6 +713,63 @@ async function fixRepair(kind, btn, confirmMsg) {
       toast("Não foi possível", (r && r.error) || "", r && r.needsAdmin ? "warn" : "bad");
     }
   } catch (e) { $("repairMsg").textContent = e.message || "Erro."; toast("Erro", e.message || "", "bad"); }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+
+// --- temperaturas / sensores ---
+async function loadSensors() {
+  const el = $("sensorsBox"); if (!el) return;
+  if ($("btnSensors")) $("btnSensors").disabled = true;
+  try {
+    const r = await API.runJob("sensors");
+    if (!r || !r.ok) { el.innerHTML = '<p class="muted">Não foi possível ler os sensores.</p>'; return; }
+    const g = r.gpu;
+    const gauge = (label, val, unit, warn) =>
+      `<div class="sensor${val != null && warn && val >= warn ? " hot" : ""}"><div class="sv">${val == null ? "n/d" : esc(String(val)) + unit}</div><div class="sl">${esc(label)}</div></div>`;
+    el.innerHTML =
+      (g ? gauge("GPU " + g.name.replace(/NVIDIA GeForce /i, ""), g.temp, "°C", 80) : gauge("GPU", null, "", 0))
+      + (g ? gauge("GPU carga", g.load, "%", null) : "")
+      + (g ? gauge("VRAM", Math.round(g.memUsed / g.memTotal * 100), "%", null) : "")
+      + gauge("CPU temp", r.cpuTemp, "°C", 85)
+      + gauge("CPU carga", r.cpuLoad, "%", null)
+      + gauge("RAM", r.ramPct, "%", 90);
+    $("sensorsNote").style.display = (r.cpuTemp == null) ? "block" : "none";
+  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message || "Erro.")}</p>`; }
+  finally { if ($("btnSensors")) $("btnSensors").disabled = false; }
+}
+
+// --- reverter driver (cópia e restauro) ---
+async function loadBackups() {
+  const el = $("backupList"); if (!el) return;
+  try {
+    const r = await API.runJob("driver-list-backups");
+    const bk = (r && r.backups) || [];
+    if (!bk.length) { el.innerHTML = '<p class="muted">Ainda não há cópias de segurança. Crie uma antes de atualizar drivers para poder reverter.</p>'; return; }
+    el.innerHTML = bk.map((b) =>
+      `<div class="bk-row"><div><b>${esc(b.date || b.name)}</b><span class="muted"> · ${b.count} drivers</span></div><button class="btn btn-ghost btn-sm" data-restore="${esc(b.path)}">Reverter para esta</button></div>`).join("");
+    el.querySelectorAll("[data-restore]").forEach((btn) => { btn.onclick = () => restoreBackup(btn.getAttribute("data-restore"), btn); });
+  } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message || "Erro.")}</p>`; }
+}
+async function backupDrivers() {
+  if (!S.isAdmin) { await confirmModal("Precisa de administrador", "Para copiar os drivers, reabra o DriverForge como administrador.", "Entendi"); return; }
+  const b = $("btnBackupNow"); const prev = b.textContent; b.disabled = true; b.textContent = "A copiar…";
+  try {
+    const r = await API.runJob("driver-backup");
+    if (r && r.ok) { toast("Cópia criada", `${r.count} drivers guardados.`, "ok"); loadBackups(); }
+    else toast("Não foi possível", (r && r.error) || "", "bad");
+  } catch (e) { toast("Erro", e.message || "", "bad"); }
+  finally { b.disabled = false; b.textContent = prev; }
+}
+async function restoreBackup(path, btn) {
+  const ok = await confirmModal("Reverter drivers", "Vai reinstalar os drivers desta cópia de segurança — útil quando uma atualização recente causou problemas. Continuar?", "Reverter");
+  if (!ok) return;
+  if (!S.isAdmin) { await confirmModal("Precisa de administrador", "Reabra o DriverForge como administrador para reverter.", "Entendi"); return; }
+  const prev = btn.textContent; btn.disabled = true; btn.textContent = "A reverter…";
+  try {
+    const r = await API.runJob("driver-restore", { path });
+    if (r && r.ok) toast("Reversão concluída", `${r.installed} de ${r.total} drivers reinstalados. Reinicie o PC.`, "ok");
+    else toast("Não foi possível", (r && r.error) || "", "bad");
+  } catch (e) { toast("Erro", e.message || "", "bad"); }
   finally { btn.disabled = false; btn.textContent = prev; }
 }
 
@@ -710,6 +803,8 @@ async function init() {
     "Vai reiniciar o adaptador gráfico. O ecrã pode piscar ou ficar preto por instantes. Continuar?");
   $("btnFixNetwork").onclick = () => fixRepair("repair-network", $("btnFixNetwork"),
     "Vai repor a rede (Winsock/IP), limpar o DNS e renovar o IP. A ligação cai por momentos e convém reiniciar depois. Continuar?");
+  $("btnSensors").onclick = loadSensors;
+  $("btnBackupNow").onclick = backupDrivers;
   $("swStartup").addEventListener("change", setAutostart);
   $("swAdminStartup").addEventListener("change", setAutostart);
   $("swAlwaysAdmin").addEventListener("change", setAlwaysAdmin);

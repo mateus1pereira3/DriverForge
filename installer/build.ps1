@@ -23,6 +23,7 @@ Write-Host "==> A construir DriverForge-Setup.exe (instalador)..." -ForegroundCo
 python -m PyInstaller --noconfirm --clean --onefile --name DriverForge-Setup --console `
     --distpath "$root/dist" --workpath "$root/build/work" --specpath "$root/build" `
     --add-binary "$root/dist/DriverForge.exe;payload" `
+    --add-data "$root/VERSION;." `
     "$root/installer/setup_stub.py"
 
 Write-Host "`nConcluido. Artefactos em: $root\dist" -ForegroundColor Green

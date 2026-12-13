@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 GITHUB_REPO = "mateus1pereira3/DriverForge"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 UA = {"User-Agent": "DriverForge-Updater", "Accept": "application/vnd.github+json"}
 
 
